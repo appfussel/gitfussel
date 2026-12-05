@@ -1,0 +1,545 @@
+<script lang="ts" module>
+  /** A branch without commits for this long counts as stale. */
+  const STALE_DAYS = 30;
+  /** Counts stop here; more shows as `99+`. */
+  const COUNT_LIMIT = 100;
+
+  type Status = "merged" | "gone" | "stale";
+  type Counts = { ahead: number; behind: number };
+</script>
+
+<script lang="ts">
+  import Icon from "../components/Icon.svelte";
+  import Split from "../components/Split.svelte";
+  import { api, formatTime, logQuery, type Branch, type Commit, type Remote } from "../lib/api";
+  import { app } from "../lib/app.svelte";
+  import { useBranchActions } from "../lib/branchActions";
+  import { contextMenu, unless } from "../lib/contextMenu.svelte";
+  import { dialogs } from "../lib/dialogs.svelte";
+  import { useFlows } from "../lib/flows";
+  import { BranchIcon, ChevronDown, CopyIcon, LogIcon, NewBranchIcon, RefreshIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
+  import { Picks } from "../lib/picks.svelte";
+  import { useRepo } from "../lib/repo.svelte";
+  import { stored } from "../lib/stored.svelte";
+  import CommitDetails from "./log/CommitDetails.svelte";
+
+  let { onShowLog }: { onShowLog: (commit: string) => void } = $props();
+
+  const repo = useRepo();
+  const { id, refresh } = repo;
+  const { run, notify } = app;
+  const { confirm, form } = dialogs;
+  const flows = useFlows();
+  const { branchActions } = useBranchActions();
+
+  let branches = $state<Branch[]>([]);
+  let remotes = $state<Remote[]>([]);
+  /** Local branches whose upstream is configured but no longer exists on the remote. */
+  let gone = $state<Set<string>>(new Set());
+  /** Tip commit of each row, for its author and message. */
+  let tips = $state<Record<string, Commit | null>>({});
+  /** Commits ahead of and behind the compared branch, per row. */
+  let counts = $state<Record<string, Counts>>({});
+  /** Commits of the selected branch that the compared branch does not have, and the other way round. */
+  let unique = $state<Commit[]>([]);
+  let missing = $state<Commit[]>([]);
+  let side = $state<"ahead" | "behind">("ahead");
+  /** The commit shown below the list. */
+  let shown = $state<string | null>(null);
+  let filter = $state("");
+  let chips = $state<Record<string, "has" | "not">>({});
+  let selected = $state<string | null>(null);
+  const compare = stored<string>(`branches.compare:${id}`, "");
+
+  $effect(() => {
+    repo.version;
+    api.branches(id).then(
+      (list) => (branches = list),
+      () => (branches = []),
+    );
+    api.remotes(id).then((r) => (remotes = r), () => (remotes = []));
+  });
+
+  /** One row per branch name: the local branch and the remote branches of the same name. */
+  type Row = { name: string; local: Branch | null; onRemotes: Record<string, Branch> };
+  const rows = $derived.by(() => {
+    const byName = new Map<string, Row>();
+    const row = (name: string) => byName.get(name) ?? byName.set(name, { name, local: null, onRemotes: {} }).get(name)!;
+    for (const b of branches) if (!b.remote) row(b.name).local = b;
+    for (const b of branches) {
+      if (!b.remote) continue;
+      const remote = remotes.find((r) => b.name.startsWith(`${r.name}/`))?.name;
+      if (!remote) continue;
+      row(b.name.slice(remote.length + 1)).onRemotes[remote] = b;
+    }
+    return [...byName.values()];
+  });
+
+  const ref = (row: Row) => (row.local ? row.name : Object.values(row.onRemotes)[0]?.name ?? row.name);
+  const lastCommit = (row: Row) => row.local?.lastCommitMs ?? Math.max(0, ...Object.values(row.onRemotes).map((b) => b.lastCommitMs ?? 0));
+
+  /** The branch the others are compared with: chosen, else the first protected one, else main or master. */
+  const base = $derived.by(() => {
+    const names = new Set(rows.filter((r) => r.local).map((r) => r.name));
+    const wanted = [compare.value, ...(app.settings.protectedBranches ?? []), "main", "master"];
+    return wanted.find((n) => n && names.has(n)) ?? repo.info?.head ?? null;
+  });
+
+  let loading = 0;
+  $effect(() => {
+    load(rows, base);
+  });
+
+  async function load(list: Row[], against: string | null) {
+    const token = ++loading;
+    const found: Record<string, Commit | null> = {};
+    const numbers: Record<string, Counts> = {};
+    const missing = new Set<string>();
+    const count = async (range: string) => (await api.log(id, logQuery({ range, limit: COUNT_LIMIT })).catch(() => [])).length;
+    await Promise.all(
+      list.map(async (row) => {
+        const tip = ref(row);
+        const [log, ahead, behind, merge] = await Promise.all([
+          api.log(id, logQuery({ branch: tip, limit: 1 })).catch(() => []),
+          against && row.name !== against ? count(`${against}..${tip}`) : 0,
+          against && row.name !== against ? count(`${tip}..${against}`) : 0,
+          row.local && !row.local.upstream ? api.configValue(id, `branch.${row.name}.merge`).catch(() => null) : null,
+        ]);
+        found[row.name] = log[0] ?? null;
+        numbers[row.name] = { ahead, behind };
+        if (merge) missing.add(row.name);
+      }),
+    );
+    if (token !== loading) return;
+    tips = found;
+    counts = numbers;
+    gone = missing;
+  }
+
+  const statuses = (row: Row): Status[] => {
+    const out: Status[] = [];
+    if (base && row.name !== base && counts[row.name]?.ahead === 0) out.push("merged");
+    if (gone.has(row.name)) out.push("gone");
+    const last = lastCommit(row);
+    if (last && Date.now() - last > STALE_DAYS * 86_400_000) out.push("stale");
+    return out;
+  };
+
+  const STATUS_TITLE: Record<Status, string> = {
+    merged: "Every commit is in the compared branch",
+    gone: "Its upstream was deleted on the remote",
+    stale: `No commit for more than ${STALE_DAYS} days`,
+  };
+
+  /** Chip keys: `\0local`, a remote name, or `\0` and a status. */
+  const LOCAL = "\0local";
+  const hasChip = (row: Row, key: string) =>
+    key === LOCAL ? !!row.local : key.startsWith("\0") ? statuses(row).includes(key.slice(1) as Status) : !!row.onRemotes[key];
+
+  /** Off → only rows with it → only rows without it → off. */
+  const toggleChip = (key: string) => {
+    const { [key]: now, ...rest } = chips;
+    chips = now === "not" ? rest : { ...rest, [key]: now === "has" ? "not" : "has" };
+  };
+
+  const filterChips = $derived<[string, string, string][]>([
+    [LOCAL, "local", "local"],
+    ...remotes.map((r): [string, string, string] => [r.name, r.name, ""]),
+    ...(["merged", "gone", "stale"] as const).map((s): [string, string, string] => [`\0${s}`, s, s]),
+  ]);
+
+  /** The Base section, in this order, when they exist. */
+  const BASE = ["main", "master", "develop"];
+
+  // Shared with the branch tree in the log.
+  const favorites = stored<string[]>(`log.favorites:${id}`, ["main", "master"]);
+  const isFavorite = (row: Row) => favorites.value.includes(row.name) || Object.values(row.onRemotes).some((b) => favorites.value.includes(b.name));
+  const toggleFavorite = (row: Row) => {
+    const names = new Set([row.name, ...Object.values(row.onRemotes).map((b) => b.name)]);
+    favorites.value = isFavorite(row) ? favorites.value.filter((f) => !names.has(f)) : [...favorites.value, row.local ? row.name : ref(row)];
+  };
+
+  const FAVORITES = "\0favorites";
+  const BASE_KEY = "\0base";
+  const OTHER = "\0other";
+  const collapsed = stored<string[]>(`branches.collapsed:${id}`, []);
+  const toggleSection = (key: string) =>
+    (collapsed.value = collapsed.value.includes(key) ? collapsed.value.filter((k) => k !== key) : [...collapsed.value, key]);
+
+  /** Favourites, then main and develop, then one section per folder (`feature/…`), then the rest. */
+  const sections = $derived.by(() => {
+    const groups = new Map<string, Row[]>();
+    for (const r of rows) {
+      if (!r.name.toLowerCase().includes(filter.toLowerCase())) continue;
+      if (!Object.entries(chips).every(([key, want]) => hasChip(r, key) === (want === "has"))) continue;
+      const slash = r.name.indexOf("/");
+      const key = BASE.includes(r.name) ? BASE_KEY : isFavorite(r) ? FAVORITES : slash > 0 ? r.name.slice(0, slash) : OTHER;
+      groups.set(key, [...(groups.get(key) ?? []), r]);
+    }
+    const folders = [...groups.keys()].filter((k) => !k.startsWith("\0")).sort((a, b) => a.localeCompare(b));
+    const newest = (a: Row, b: Row) => Number(!!b.local?.current) - Number(!!a.local?.current) || lastCommit(b) - lastCommit(a) || a.name.localeCompare(b.name);
+    return [FAVORITES, BASE_KEY, ...folders, OTHER]
+      .filter((key) => groups.has(key))
+      .map((key) => ({
+        key,
+        title: key === FAVORITES ? "Favourites" : key === BASE_KEY ? "Base" : key === OTHER ? "Other" : key,
+        // Inside a folder the name goes without it.
+        folder: key.startsWith("\0") ? "" : `${key}/`,
+        names: groups
+          .get(key)!
+          .sort(key === BASE_KEY ? (a, b) => BASE.indexOf(a.name) - BASE.indexOf(b.name) : newest)
+          .map((r) => r.name),
+      }));
+  });
+  const visible = $derived(sections.flatMap((s) => (collapsed.value.includes(s.key) ? [] : s.names)));
+  const byName = $derived(new Map(rows.map((r) => [r.name, r])));
+
+  $effect(() => {
+    if (!selected || !visible.includes(selected)) selected = visible[0] ?? null;
+  });
+
+  const picks = new Picks();
+  const picked = $derived(picks.of(visible, selected).flatMap((n) => byName.get(n) ?? []));
+
+  $effect(() => {
+    const row = selected ? byName.get(selected) : null;
+    const against = base;
+    if (!row || !against || row.name === against) {
+      unique = [];
+      missing = [];
+      return;
+    }
+    const tip = ref(row);
+    Promise.all([
+      api.log(id, logQuery({ range: `${against}..${tip}`, limit: COUNT_LIMIT })).catch(() => []),
+      api.log(id, logQuery({ range: `${tip}..${against}`, limit: COUNT_LIMIT })).catch(() => []),
+    ]).then(([a, b]) => {
+      unique = a;
+      missing = b;
+      side = a.length || !b.length ? "ahead" : "behind";
+      shown = (a[0] ?? b[0])?.id ?? null;
+    });
+  });
+
+  const listed = $derived(side === "ahead" ? unique : missing);
+  const shownCommit = $derived(listed.find((c) => c.id === shown) ?? (selected ? tips[selected] : null) ?? null);
+
+  const initials = (name: string) =>
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join("");
+  const AVATAR_COLORS = ["blue", "mauve", "peach", "green", "teal", "pink", "yellow", "sapphire"];
+  /** The same color for the same author everywhere. */
+  const avatarColor = (name: string) => `var(--ctp-${AVATAR_COLORS[[...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % AVATAR_COLORS.length]})`;
+
+  const number = (n: number) => (n >= COUNT_LIMIT ? `${COUNT_LIMIT - 1}+` : String(n));
+
+  /** Why the rows cannot be deleted, or false. */
+  const cannotDelete = (list: Row[]) =>
+    unless(
+      [list.some((r) => r.local?.current), "Current branch"],
+      [list.some((r) => flows.isProtected(r.name)), "Protected branch"],
+    );
+
+  /** Deletes the rows' local branches and, when asked, their branches on the remotes. */
+  const remove = async (list: Row[]) => {
+    if (!list.length || cannotDelete(list)) return;
+    const onRemotes = list.flatMap((r) => Object.values(r.onRemotes));
+    const locals = list.flatMap((r) => (r.local ? [r.local] : []));
+    const what = list.length === 1 ? `branch ${list[0].name}` : `${list.length} branches`;
+    const unmerged = list.filter((r) => !statuses(r).includes("merged")).length;
+    const warning = unmerged ? ` ${unmerged === 1 && list.length === 1 ? "It is" : `${unmerged} are`} not merged into ${base}.` : "";
+    let alsoRemote = !locals.length;
+    if (locals.length && onRemotes.length) {
+      const v = await form({
+        title: `Delete ${what}`,
+        text: `Delete ${what}?${warning}`,
+        fields: [{ name: "remote", label: `Also delete ${onRemotes.length === 1 ? onRemotes[0].name : `${onRemotes.length} branches on the remotes`}`, type: "checkbox", value: false }],
+        confirm: "Delete",
+        danger: true,
+      });
+      if (!v) return;
+      alsoRemote = !!v.remote;
+    } else if (!(await confirm(`Delete ${what}`, `Delete ${locals.length ? what : `${what} on the remote`}?${warning}`, "Delete", true))) {
+      return;
+    }
+    const deleted = await run(`Delete ${what}`, async () => {
+      const done = [];
+      for (const b of locals) done.push(await api.deleteBranch(id, b.name));
+      if (alsoRemote) for (const b of onRemotes) await api.deleteRemoteBranch(id, b.name);
+      return done;
+    });
+    picks.clear();
+    refresh();
+    if (deleted && !deleted.length) notify("success", `Deleted ${what} on the remote`);
+    if (!deleted?.length) return;
+    notify("info", `Deleted ${what}${alsoRemote && onRemotes.length ? " (remote branches cannot be restored)" : ""}`, {
+      label: "Restore",
+      run: async () => {
+        await run(`Restore ${what}`, async () => {
+          for (const d of deleted) await api.restoreBranch(id, d);
+        });
+        refresh();
+      },
+    });
+  };
+
+  const select = (step: number) => {
+    const next = visible[Math.min(visible.length - 1, Math.max(0, visible.indexOf(selected ?? "") + step))];
+    if (next) {
+      picks.clear(next);
+      selected = next;
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") select(e.key === "ArrowDown" ? 1 : -1);
+    else if (e.key === "Delete" && picked.length) remove(picked);
+    else if (e.key === "a" && (e.ctrlKey || e.metaKey)) picks.all(visible);
+    else return;
+    e.preventDefault();
+  };
+
+  const menu = (e: MouseEvent, name: string) => {
+    if (picks.keys.size > 1 && picks.keys.has(name)) {
+      const list = picked;
+      contextMenu.open(e, [
+        { label: "Copy Names", icon: CopyIcon, run: () => navigator.clipboard.writeText(list.map((r) => r.name).join("\n")) },
+        "separator",
+        { label: `Delete ${list.length} branches…`, icon: TrashIcon, danger: true, disabled: cannotDelete(list), run: () => remove(list) },
+      ]);
+      return;
+    }
+    picks.clear(name);
+    selected = name;
+    const row = byName.get(name);
+    if (!row) return;
+    const tip = tips[name];
+    const branch = row.local ?? Object.values(row.onRemotes)[0];
+    // The shared branch actions end with Delete; ours deletes local and remote together.
+    const actions = branchActions(branch).slice(0, -1);
+    contextMenu.open(e, [
+      ...actions,
+      "separator",
+      { label: isFavorite(row) ? "Unmark as Favourite" : "Mark as Favourite", icon: StarIcon, run: () => toggleFavorite(row) },
+      { label: `Compare others with '${name}'`, icon: BranchIcon, disabled: unless([!row.local, "Only local branches"], [name === base, "Already compared with"]), run: () => (compare.value = name) },
+      { label: "Show in Log", icon: LogIcon, disabled: !tip && "Commit not known", run: () => tip && onShowLog(tip.id) },
+      { label: "Copy Name", icon: CopyIcon, run: () => navigator.clipboard.writeText(name) },
+      "separator",
+      { label: "Delete…", icon: TrashIcon, danger: true, disabled: cannotDelete([row]), run: () => remove([row]) },
+    ]);
+  };
+</script>
+
+<Split id="branches.list" dir="row" initial={420} min={280}>
+  {#snippet first()}
+    <aside class="entry-pane">
+      <div class="changes-toolbar">
+        <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
+        <button class="icon" title="New Branch…" onclick={() => flows.newBranch(repo.info?.head ?? "HEAD")}><Icon of={NewBranchIcon} /></button>
+        <button class="icon" title={cannotDelete(picked) ? `Delete\n${cannotDelete(picked)}` : "Delete… (Delete)"} disabled={!picked.length || !!cannotDelete(picked)} onclick={() => remove(picked)}>
+          <Icon of={TrashIcon} />
+        </button>
+        <span class="spacer"></span>
+        <label class="branches-compare" title="Merged, ahead and behind are counted against this branch">
+          Compare with
+          <select value={base ?? ""} onchange={(e) => (compare.value = e.currentTarget.value)}>
+            {#each rows.filter((r) => r.local) as r (r.name)}<option value={r.name}>{r.name}</option>{/each}
+          </select>
+        </label>
+      </div>
+      <label class="log-branches-search">
+        <Icon of={SearchIcon} />
+        <input placeholder="Filter branches" bind:value={filter} onkeydown={(e) => e.key === "Escape" && (filter = "")} />
+      </label>
+      <div class="ref-filter">
+        {#each filterChips as [key, text, kind] (key)}
+          {@const want = chips[key]}
+          <button
+            class="ref-chip{kind ? ` ${kind}` : ''}{want ? ` ${want}` : ''}"
+            title={want === "has" ? "Click again for the opposite" : want === "not" ? "Click again to stop filtering" : `Show only ${text} branches`}
+            onclick={() => toggleChip(key)}
+          >{text}</button>
+        {/each}
+        {#if Object.keys(chips).length}
+          <button class="link ref-filter-clear" onclick={() => (chips = {})}>Clear</button>
+        {/if}
+      </div>
+      {#if rows.length === 0}
+        <div class="entry-empty">
+          <Icon of={BranchIcon} size={28} />
+          <p>No branches</p>
+        </div>
+      {:else if visible.length === 0}
+        <p class="empty">{filter ? `No branch matches “${filter}”` : "No branch matches the filter"}</p>
+      {:else}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <ul class="list entry-list" tabindex="0" role="listbox" aria-label="Branches" onkeydown={onKeyDown}>
+          {#each sections as section (section.key)}
+            {@const closed = collapsed.value.includes(section.key)}
+            <li class="branch-section" role="presentation">
+              <button class:closed onclick={() => toggleSection(section.key)}>
+                <Icon of={ChevronDown} size={14} />
+                {section.title}
+                <span class="branch-section-count">{section.names.length}</span>
+              </button>
+            </li>
+          {#each closed ? [] : section.names as name (name)}
+            {@const row = byName.get(name)!}
+            {@const tip = tips[name]}
+            {@const n = counts[name]}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <li
+              class="entry-row{picks.shows(name, selected) ? ' selected' : ''}{row.local ? '' : ' remote-only'}{row.local?.current ? ' current' : ''}"
+              role="option"
+              aria-selected={picks.shows(name, selected)}
+              onmousedown={(e) => e.shiftKey && e.preventDefault()}
+              onclick={(e) => picks.click(e, name, visible, selected) && (selected = name)}
+              ondblclick={() => row.local && !row.local.current && flows.checkout(name)}
+              oncontextmenu={(e) => menu(e, name)}
+            >
+              {#if isFavorite(row)}
+                <span class="entry-icon favorite" title="Favourite"><Icon of={StarIcon} filled /></span>
+              {:else}
+                <span class="entry-icon branch"><Icon of={BranchIcon} /></span>
+              {/if}
+              <span class="entry-text" title={name}>{section.folder && name.startsWith(section.folder) ? name.slice(section.folder.length) : name}</span>
+              <span class="entry-time">{formatTime(lastCommit(row))}</span>
+              <span class="entry-meta">
+                {#if tip}
+                  <span class="entry-author">{tip.author}</span>
+                  <span class="entry-branch" title={tip.summary}>{tip.summary}</span>
+                {/if}
+              </span>
+              <span class="ref-where">
+                {#if row.local}<span class="ref-chip local">local</span>{/if}
+                {#each Object.keys(row.onRemotes) as remote (remote)}<span class="ref-chip">{remote}</span>{/each}
+                {#each statuses(row) as s (s)}<span class="ref-chip {s}" title={STATUS_TITLE[s]}>{s}</span>{/each}
+                <span class="branch-counts">
+                  {#if row.local && (row.local.ahead || row.local.behind)}
+                    <span title="Ahead of and behind {row.local.upstream}">↑{row.local.ahead} ↓{row.local.behind}</span>
+                  {/if}
+                  {#if n && base && name !== base && (n.ahead || n.behind)}
+                    <span title="Commits {base} does not have, and commits it has that this branch does not">{base} +{number(n.ahead)} −{number(n.behind)}</span>
+                  {/if}
+                </span>
+              </span>
+            </li>
+          {/each}
+          {/each}
+        </ul>
+      {/if}
+    </aside>
+  {/snippet}
+  {#snippet second()}
+    {@const row = selected ? byName.get(selected) : null}
+    {#if !row}
+      <p class="empty">Select a branch</p>
+    {:else}
+      {@const tip = tips[row.name]}
+      {@const n = counts[row.name]}
+      {@const compared = !!base && row.name !== base}
+      <Split id="branches.details" dir="column" initial={320} min={160}>
+        {#snippet first()}
+          <div class="branch-details">
+            <header class="branch-head">
+              <span class="branch-head-icon"><Icon of={BranchIcon} size={18} /></span>
+              <div class="branch-head-text">
+                <h3 title={row.name}>{row.name}</h3>
+                <div class="ref-where">
+                  {#if row.local?.current}<span class="ref-chip current">current</span>{/if}
+                  {#if row.local}<span class="ref-chip local">local</span>{/if}
+                  {#each Object.keys(row.onRemotes) as remote (remote)}<span class="ref-chip">{remote}</span>{/each}
+                  {#each statuses(row) as s (s)}<span class="ref-chip {s}" title={STATUS_TITLE[s]}>{s}</span>{/each}
+                </div>
+              </div>
+              <div class="branch-head-actions">
+                {#if !row.local?.current}
+                  <button class="with-icon" onclick={() => flows.checkout(row.local ? row.name : ref(row))}><Icon of={BranchIcon} /> Checkout</button>
+                {/if}
+                <button class="icon{isFavorite(row) ? ' favorite' : ''}" title={isFavorite(row) ? "Unmark as Favourite" : "Mark as Favourite"} onclick={() => toggleFavorite(row)}>
+                  <Icon of={StarIcon} filled={isFavorite(row)} />
+                </button>
+                <button class="icon" title="Show in Log" disabled={!tip} onclick={() => tip && onShowLog(tip.id)}><Icon of={LogIcon} /></button>
+                <button class="icon" title={cannotDelete([row]) ? `Delete\n${cannotDelete([row])}` : "Delete…"} disabled={!!cannotDelete([row])} onclick={() => remove([row])}>
+                  <Icon of={TrashIcon} />
+                </button>
+              </div>
+            </header>
+
+            <div class="branch-stats">
+              {#if compared}
+                <div class="branch-stat" class:good={n?.ahead === 0}>
+                  <strong>{n ? number(n.ahead) : "…"}</strong>
+                  <span>ahead of {base}</span>
+                </div>
+                <div class="branch-stat" class:warn={(n?.behind ?? 0) > 0}>
+                  <strong>{n ? number(n.behind) : "…"}</strong>
+                  <span>behind {base}</span>
+                </div>
+              {/if}
+              <div class="branch-stat" class:warn={gone.has(row.name)} title={row.local?.upstream ?? ""}>
+                {#if row.local?.upstream}
+                  <strong>↑{row.local.ahead} ↓{row.local.behind}</strong>
+                  <span>to {row.local.upstream}</span>
+                {:else if gone.has(row.name)}
+                  <strong>gone</strong>
+                  <span>upstream deleted</span>
+                {:else if row.local}
+                  <strong>—</strong>
+                  <span>not pushed</span>
+                {:else}
+                  <strong>remote</strong>
+                  <span>not checked out</span>
+                {/if}
+              </div>
+              <div class="branch-stat">
+                <strong>{formatTime(lastCommit(row))}</strong>
+                <span>{tip ? `last commit by ${tip.author}` : "last commit"}</span>
+              </div>
+            </div>
+
+            {#if compared}
+              <div class="branch-commits-head">
+                <div class="segmented">
+                  <button class:active={side === "ahead"} onclick={() => ((side = "ahead"), (shown = unique[0]?.id ?? null))}>
+                    Only here <span class="badge">{number(unique.length)}</span>
+                  </button>
+                  <button class:active={side === "behind"} onclick={() => ((side = "behind"), (shown = missing[0]?.id ?? null))}>
+                    Only in {base} <span class="badge">{number(missing.length)}</span>
+                  </button>
+                </div>
+              </div>
+              {#if listed.length === 0}
+                <p class="branch-commits-empty">{side === "ahead" ? `Every commit is in ${base}` : `Up to date with ${base}`}</p>
+              {:else}
+                <ul class="branch-commits" class:behind={side === "behind"}>
+                  {#each listed as c (c.id)}
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                    <li class:selected={c.id === shownCommit?.id} onclick={() => (shown = c.id)} ondblclick={() => onShowLog(c.id)} title="Double-click to show it in the log">
+                      <span class="branch-dot"></span>
+                      <span class="branch-avatar" style:background={avatarColor(c.author)} title={c.author}>{initials(c.author)}</span>
+                      <span class="branch-commit-summary">{c.summary}</span>
+                      <span class="entry-ref">{c.shortId}</span>
+                      <span class="entry-time">{formatTime(c.timeMs)}</span>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            {/if}
+          </div>
+        {/snippet}
+        {#snippet second()}
+          {#if shownCommit}
+            {#key shownCommit.id}<CommitDetails commit={shownCommit} />{/key}
+          {:else}
+            <p class="empty">No commit</p>
+          {/if}
+        {/snippet}
+      </Split>
+    {/if}
+  {/snippet}
+</Split>

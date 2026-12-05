@@ -1,0 +1,103 @@
+name: Build
+
+# Pushes to main only build: that checks both platforms and fills the caches the tag builds
+# use, since a tag build cannot read caches made by another tag. Tags also publish a release.
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Ubuntu, so the AppImage runs on older glibc versions too.
+          - os: ubuntu-22.04
+            name: linux
+          - os: windows-latest
+            name: windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=$(node -p 'require("./src-tauri/tauri.conf.json").version')" >> "$GITHUB_ENV"
+          fi
+
+      - name: Linux dependencies
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build AppImage
+        if: matrix.name == 'linux'
+        run: |
+          pnpm tauri build --bundles appimage --config "{\"version\":\"$VERSION\"}"
+          mkdir -p out
+          cp target/release/bundle/appimage/*.AppImage "out/gitfussel-$VERSION-linux-x86_64.AppImage"
+
+      - name: Build portable exe
+        if: matrix.name == 'windows'
+        shell: bash
+        run: |
+          pnpm tauri build --no-bundle --config "{\"version\":\"$VERSION\"}"
+          mkdir -p out/gitfussel
+          cp target/release/gitfussel.exe out/gitfussel/
+          cd out && 7z a "gitfussel-$VERSION-windows-x64-portable.zip" gitfussel >/dev/null && rm -r gitfussel
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: gitfussel-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: gitfussel ${{ github.ref_name }}
+          files: out/*
+          generate_release_notes: true

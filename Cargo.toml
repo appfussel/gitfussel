@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+ide-core = { path = "crates/ide-core" }
+ide-vcs = { path = "crates/ide-vcs" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+specta = { version = "=2.0.0-rc.25", features = ["derive"] }
+specta-typescript = "0.0.12"
+gix = { version = "0.90", default-features = false }
+notify = "8"
+redb = "4"
+blake3 = "1"
+tempfile = "3"
+encoding_rs = "0.8"
+dunce = "1"
+ignore = "0.4"
+tracing = "0.1"
+thiserror = "2"
+tokio-util = { version = "0.7", features = ["rt"] }
+portable-pty = "0.9"
+base64 = "0.22"
+dirs = "6"
+
+[profile.dev]
+opt-level = 0
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
+strip = "debuginfo"

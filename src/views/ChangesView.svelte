@@ -1,0 +1,780 @@
+<script lang="ts" module>
+  import { baseName } from "../lib/api";
+  import type { ChangeKind, FileStatus } from "../lib/api";
+
+  type Group = "conflicts" | "staged" | "unstaged" | "untracked" | "ignored";
+  type Entry = { group: Group; file: FileStatus; kind: ChangeKind };
+
+  const GROUP_LABEL: Record<Group, string> = {
+    conflicts: "Conflicts",
+    staged: "Staged",
+    unstaged: "Changes",
+    untracked: "Unversioned files",
+    ignored: "Ignored files",
+  };
+
+  const ORDER: Group[] = ["conflicts", "staged", "unstaged", "untracked", "ignored"];
+  /** Groups whose files can be checked for the commit. */
+  const checkable = (g: Group) => g !== "conflicts" && g !== "ignored";
+
+  /** Extension of a path in lower case (`d.ts` stays `ts`); `/` for folders, empty without one. */
+  function fileType(path: string): string {
+    if (path.endsWith("/")) return "/";
+    const name = baseName(path);
+    const dot = name.lastIndexOf(".");
+    return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  }
+
+  const TYPE_NAMES: Record<string, string> = {
+    ts: "TypeScript",
+    tsx: "TypeScript JSX",
+    js: "JavaScript",
+    mjs: "JavaScript",
+    cjs: "JavaScript",
+    jsx: "JavaScript JSX",
+    vue: "Vue.js",
+    json: "JSON",
+    md: "Markdown",
+    css: "CSS",
+    scss: "SCSS",
+    html: "HTML",
+    rs: "Rust",
+    toml: "TOML",
+    yml: "YAML",
+    yaml: "YAML",
+    svg: "SVG",
+    png: "Image",
+    jpg: "Image",
+    jpeg: "Image",
+    gif: "Image",
+    webp: "Image",
+    kt: "Kotlin",
+    kts: "Kotlin Script",
+    java: "Java",
+    py: "Python",
+    sh: "Shell Script",
+    xml: "XML",
+    txt: "Text",
+    lock: "Lock File",
+  };
+
+  function typeLabel(type: string): string {
+    if (type === "/") return "Folders";
+    if (!type) return "Other";
+    return TYPE_NAMES[type] ?? type.toUpperCase();
+  }
+
+  /** Entries grouped by the name of their file type (`.js` and `.mjs` share one), sorted by it. */
+  function byType<T extends { file: { relPath: string } }>(entries: T[]): [string, T[]][] {
+    const map = new Map<string, T[]>();
+    for (const e of entries) {
+      const label = typeLabel(fileType(e.file.relPath));
+      map.set(label, [...(map.get(label) ?? []), e]);
+    }
+    return [...map].sort(([a], [b]) => a.localeCompare(b));
+  }
+</script>
+
+<script lang="ts">
+  import { open, save } from "@tauri-apps/plugin-dialog";
+  import { untrack } from "svelte";
+  import CommitBox from "../components/CommitBox.svelte";
+  import FileDiff, { type DiffSelection, type DiffSource, type FileNav } from "../components/FileDiff.svelte";
+  import FileIcon from "../components/FileIcon.svelte";
+  import FolderIcon from "../components/FolderIcon.svelte";
+  import Icon from "../components/Icon.svelte";
+  import MenuLabel from "../components/MenuLabel.svelte";
+  import MenuToggle from "../components/MenuToggle.svelte";
+  import Modal from "../components/Modal.svelte";
+  import Split from "../components/Split.svelte";
+  import ViewMenu from "../components/ViewMenu.svelte";
+  import FileViewer from "../dialogs/FileViewer.svelte";
+  import MergeDialog from "../dialogs/MergeDialog.svelte";
+  import PatchPreview from "../dialogs/PatchPreview.svelte";
+  import { api, dirName } from "../lib/api";
+  import { app } from "../lib/app.svelte";
+  import { contextMenu, type MenuItem } from "../lib/contextMenu.svelte";
+  import { dialogs } from "../lib/dialogs.svelte";
+  import { useFlows } from "../lib/flows";
+  import { partialCommit, selectionState, type FileSelection } from "../lib/hunks";
+  import {
+    ApplyPatchIcon,
+    ChevronDown,
+    ChevronRight,
+    DiffIcon,
+    ExpandAllIcon,
+    EyeIcon,
+    FoldIcon,
+    HistoryIcon,
+    IgnoreIcon,
+    LfsIcon,
+    MergeIcon,
+    MinusIcon,
+    PatchIcon,
+    PlusIcon,
+    RefreshIcon,
+    RollbackIcon,
+    StashIcon,
+  } from "../lib/icons";
+  import { inRepo, openItems } from "../lib/open";
+  import { usePalette } from "../lib/palette.svelte";
+  import { useRepo } from "../lib/repo.svelte";
+  import { stored } from "../lib/stored.svelte";
+
+  let { onCommitted }: { onCommitted: (commit: string) => void } = $props();
+
+  const repo = useRepo();
+  const flows = useFlows();
+  const { id, refresh } = repo;
+  const { run, notify } = app;
+  const { confirm, form, show } = dialogs;
+  let selected = $state<{ group: Group; path: string } | null>(null);
+  let multi = $state.raw<Set<string>>(new Set());
+  let included = $state.raw<Set<string>>(new Set());
+  // Files with only some of their changes picked in the diff.
+  let selections = $state.raw<Map<string, FileSelection>>(new Map());
+  let known = new Set<string>();
+  let collapsed = $state.raw<Set<Group>>(new Set());
+  let collapsedDirs = $state.raw<Set<string>>(new Set());
+  const byDirectory = stored("changes.groupByDirectory", false);
+  const byFileType = stored("changes.groupByFileType", false);
+  const showIgnored = stored("changes.showIgnored", false);
+  let ignored = $state.raw<FileStatus[]>([]);
+  let viewMenu = $state(false);
+  let diffWindow = $state(false);
+
+  $effect(() => {
+    repo.version;
+    if (!showIgnored.value) {
+      ignored = [];
+      return;
+    }
+    let alive = true;
+    api.ignoredFiles(id).then(
+      (files) => alive && (ignored = files),
+      () => alive && (ignored = []),
+    );
+    return () => {
+      alive = false;
+    };
+  });
+
+  const groups = $derived.by(() => {
+    const out: Record<Group, Entry[]> = { conflicts: [], staged: [], unstaged: [], untracked: [], ignored: [] };
+    for (const file of repo.status) {
+      if (file.unstaged === "conflicted") {
+        out.conflicts.push({ group: "conflicts", file, kind: "conflicted" });
+        continue;
+      }
+      if (file.staged) out.staged.push({ group: "staged", file, kind: file.staged });
+      if (file.unstaged === "untracked") out.untracked.push({ group: "untracked", file, kind: "untracked" });
+      else if (file.unstaged && file.unstaged !== "ignored") out.unstaged.push({ group: "unstaged", file, kind: file.unstaged });
+    }
+    for (const file of ignored) out.ignored.push({ group: "ignored", file, kind: "ignored" });
+    return out;
+  });
+
+  // Tracked changes start included in the commit, unversioned files excluded; choices on
+  // files that stay changed are kept.
+  $effect(() => {
+    const status = repo.status;
+    untrack(() => {
+      const paths = new Set(status.map((f) => f.relPath));
+      const next = new Set([...included].filter((p) => paths.has(p)));
+      for (const f of status) {
+        if (known.has(f.relPath)) continue;
+        const tracked = f.staged !== null || (f.unstaged !== null && f.unstaged !== "untracked" && f.unstaged !== "ignored");
+        if (tracked && f.unstaged !== "conflicted") next.add(f.relPath);
+      }
+      included = next;
+      known = paths;
+      if (!Array.from(selections.keys()).every((p) => paths.has(p))) selections = new Map([...selections].filter(([p]) => paths.has(p)));
+    });
+  });
+
+  const setInclusion = (paths: string[], on: boolean) => {
+    const next = new Set(included);
+    for (const p of paths) {
+      if (on) next.add(p);
+      else next.delete(p);
+    }
+    included = next;
+    if (paths.some((p) => selections.has(p))) {
+      const map = new Map(selections);
+      for (const p of paths) map.delete(p);
+      selections = map;
+    }
+  };
+
+  const fileState = (path: string): "all" | "none" | "some" => {
+    if (!included.has(path)) return "none";
+    const s = selections.get(path);
+    return s ? selectionState(s) : "all";
+  };
+
+  // Picking hunks or lines in the diff: everything or nothing turns into the plain checkbox.
+  const pickChanges = (path: string, selection: FileSelection) => {
+    const state = selectionState(selection);
+    if (state !== "some") return setInclusion([path], state === "all");
+    if (!included.has(path)) included = new Set(included).add(path);
+    selections = new Map(selections).set(path, selection);
+  };
+
+  $effect(() => {
+    if (selected && !groups[selected.group].some((e) => e.file.relPath === selected?.path)) selected = null;
+  });
+
+  const key = (e: Entry) => `${e.group}:${e.file.relPath}`;
+  const targets = (e: Entry): string[] => {
+    const k = key(e);
+    if (multi.has(k)) return [...multi].map((c) => c.slice(c.indexOf(":") + 1));
+    return [e.file.relPath];
+  };
+
+  const act = async (label: string, f: () => Promise<unknown>) => {
+    await run(label, f);
+    multi = new Set();
+    refresh();
+  };
+
+  const stage = (paths: string[]) => act(`Stage ${paths.length} file(s)`, () => api.stage(id, paths));
+  const unstage = (paths: string[]) => act(`Unstage ${paths.length} file(s)`, () => api.unstage(id, paths));
+  const discard = async (paths: string[]) => {
+    if (await confirm("Rollback changes", `Discard all local changes in ${paths.length} file(s)? Unversioned files are deleted.`, "Rollback", true)) {
+      await act(`Rollback ${paths.length} file(s)`, () => api.discard(id, paths));
+    }
+  };
+  const stash = async (paths: string[], untracked: boolean) => {
+    const values = await form({
+      title: `Stash ${paths.length} file(s)`,
+      fields: [
+        { name: "message", label: "Message" },
+        { name: "untracked", label: "Include unversioned files", type: "checkbox", value: untracked },
+        { name: "keepIndex", label: "Keep index", type: "checkbox" },
+      ],
+      confirm: "Stash",
+    });
+    if (values) await act("Stash", () => api.stashPush(id, String(values.message) || null, Boolean(values.untracked), Boolean(values.keepIndex), paths));
+  };
+  /** The commit box's Stash: the checked files, with the message the commit would get. */
+  const stashChecked = async (message: string) => {
+    const checked = repo.status.filter((f) => fileState(f.relPath) !== "none");
+    if (!checked.length) return;
+    const paths = checked.map((f) => f.relPath);
+    const untracked = checked.some((f) => f.unstaged === "untracked");
+    const done = await run(`Stash ${paths.length} file(s)`, () => api.stashPush(id, message, untracked, false, paths));
+    selections = new Map();
+    multi = new Set();
+    refresh();
+    if (done !== undefined) notify("success", `Stashed ${paths.length} file${paths.length === 1 ? "" : "s"}`);
+  };
+  const applyPatch = async () => {
+    const file = await open({ title: "Apply patch", filters: [{ name: "Patch", extensions: ["patch", "diff"] }] });
+    if (typeof file !== "string") return;
+    const preview = await run("Read patch", () => api.patchPreview(id, file));
+    if (!preview) return;
+    if (!(await show(PatchPreview, (close: (go: boolean) => void) => ({ file, files: preview, close })))) return;
+    const outcome = await run("Apply patch", () => api.applyPatch(id, file));
+    refresh();
+    if (outcome?.conflicts.length) notify("error", `Patch applied with conflicts in ${outcome.conflicts.length} file(s)`);
+    else if (outcome) notify("success", `Patch applied to ${outcome.applied.length} file(s)`);
+  };
+  const createPatch = async (paths: string[]) => {
+    if (!paths.length) return;
+    const dest = await save({ title: "Create patch", defaultPath: "changes.patch", filters: [{ name: "Patch", extensions: ["patch", "diff"] }] });
+    if (!dest) return;
+    const what = `${paths.length} file${paths.length === 1 ? "" : "s"}`;
+    if ((await run("Create patch", () => api.exportPatch(id, paths, dest).then(() => true))) === true) notify("success", `Patch of ${what} saved to ${dest}`);
+  };
+
+  /** Adds the files, their folders or their extension to `.gitignore` or to this clone's exclude file. */
+  const ignore = async (paths: string[]) => {
+    const [first] = paths;
+    const folderOf = (p: string) => (p.endsWith("/") ? p : dirName(p) ? `${dirName(p)}/` : "");
+    const folders = [...new Set(paths.map(folderOf))];
+    const exts = new Set(paths.map((p) => (p.endsWith("/") ? "" : (/\.([^./]+)$/.exec(p)?.[1] ?? ""))));
+    const ext = exts.size === 1 ? [...exts][0] : "";
+    const patterns: Record<string, string[]> = { files: paths.map((p) => `/${p}`) };
+    const options = [
+      { value: "files", label: paths.length === 1 ? `This ${first.endsWith("/") ? "folder" : "file"}: /${first}` : `These ${paths.length} files` },
+    ];
+    if (!folders.includes("") && folders.some((f) => !paths.includes(f))) {
+      patterns.folders = folders.map((f) => `/${f}`);
+      options.push({ value: "folders", label: folders.length === 1 ? `Its folder: /${folders[0]}` : `Their ${folders.length} folders` });
+    }
+    if (ext) {
+      patterns.ext = [`*.${ext}`];
+      options.push({ value: "ext", label: `Every *.${ext} file` });
+    }
+    const v = await form({
+      title: paths.length === 1 ? `Ignore ${baseName(first.replace(/\/$/, ""))}` : `Ignore ${paths.length} files`,
+      fields: [
+        { name: "what", label: "Ignore", type: "select", value: "files", options },
+        {
+          name: "where",
+          label: "Add to",
+          type: "select",
+          value: "shared",
+          options: [
+            { value: "shared", label: ".gitignore (committed, for everyone)" },
+            { value: "local", label: ".git/info/exclude (only this clone)" },
+          ],
+        },
+      ],
+      confirm: "Ignore",
+    });
+    if (!v) return;
+    const lines = patterns[String(v.what)] ?? patterns.files;
+    const file = await run("Ignore files", () => api.addToIgnore(id, lines, v.where === "local"));
+    multi = new Set();
+    refresh();
+    if (file) notify("success", `Added ${lines.join(", ")} to ${v.where === "local" ? ".git/info/exclude" : ".gitignore"}`);
+  };
+
+  const items = (e: Entry): MenuItem[] => {
+    const paths = targets(e);
+    const list: MenuItem[] = [];
+    const single = !multi.has(key(e)) || multi.size === 1;
+    const gone = e.file.unstaged === "deleted" || (e.file.staged === "deleted" && !e.file.unstaged);
+    const opening = single ? openItems(inRepo(repo.repo.root, e.file.relPath), gone && "Deleted in the working tree") : [];
+    if (e.group === "ignored") return opening;
+    if (e.group === "conflicts") {
+      list.push({ label: "Resolve…", icon: MergeIcon, run: () => show(MergeDialog, (close) => ({ path: e.file.relPath, onClose: () => close() })).then(refresh) });
+    }
+    if (e.group === "staged") list.push({ label: "Unstage", icon: MinusIcon, run: () => unstage(paths) });
+    else list.push({ label: "Stage", icon: PlusIcon, run: () => stage(paths) });
+    list.push({ label: "Rollback…", icon: RollbackIcon, run: () => discard(paths), danger: true }, "separator");
+    list.push({ label: "Stash…", icon: StashIcon, run: () => stash(paths, multi.has(key(e)) ? [...multi].some((k) => k.startsWith("untracked:")) : e.group === "untracked") });
+    list.push({ label: "Create patch…", icon: PatchIcon, run: () => createPatch(paths) });
+    const untracked = multi.has(key(e)) ? [...multi].every((k) => k.startsWith("untracked:")) : e.group === "untracked";
+    if (untracked) list.push({ label: "Ignore…", icon: IgnoreIcon, run: () => ignore(paths) });
+    const exts = new Set(paths.map((p) => (p.endsWith("/") ? "" : (/\.([^./]+)$/.exec(p)?.[1] ?? ""))));
+    const ext = exts.size === 1 ? [...exts][0] : "";
+    if (untracked && ext) list.push({ label: `Track *.${ext} with LFS`, icon: LfsIcon, run: () => flows.lfsTrack([`*.${ext}`]) });
+    list.push("separator");
+    list.push({
+      label: "Show history and annotations",
+      icon: HistoryIcon,
+      run: () => show(FileViewer, (close) => ({ path: e.file.relPath, onClose: () => close() })),
+    });
+    if (opening.length) list.push("separator", ...opening);
+    return list;
+  };
+
+  const source: DiffSource | null = $derived.by(() => {
+    if (!selected) return null;
+    const path = selected.path;
+    const entry = groups[selected.group].find((e) => e.file.relPath === path);
+    if (!entry) return null;
+    const oldPath = entry.file.renamedFrom ?? entry.file.relPath;
+    switch (entry.group) {
+      case "staged":
+      case "unstaged":
+        return { kind: "local", path: entry.file.relPath, oldPath };
+      case "untracked":
+        return { kind: "untracked", path: entry.file.relPath };
+      case "ignored":
+        // Ignored folders are listed as a whole.
+        return entry.file.relPath.endsWith("/") ? null : { kind: "untracked", path: entry.file.relPath };
+      case "conflicts":
+        return { kind: "conflict", path: entry.file.relPath };
+    }
+  });
+
+  const diffSelection: DiffSelection | undefined = $derived.by(() => {
+    if (source?.kind !== "local") return undefined;
+    const path = source.path;
+    return { included: included.has(path), stored: selections.get(path), onChange: (s: FileSelection) => pickChanges(path, s) };
+  });
+
+  const order = ORDER;
+  const neighbour = (step: 1 | -1): Group | undefined => {
+    if (!selected) return undefined;
+    const filled = order.filter((g) => groups[g].length > 0);
+    return filled[filled.indexOf(selected.group) + step];
+  };
+  const openGroup = (group: Group | undefined, last: boolean) => {
+    if (!group) return;
+    const entries = groups[group];
+    if (collapsed.has(group)) collapsed = new Set([...collapsed].filter((g) => g !== group));
+    multi = new Set();
+    selected = { group, path: entries[last ? entries.length - 1 : 0].file.relPath };
+  };
+
+  const fileNav: FileNav | undefined = $derived.by(() => {
+    if (!selected) return undefined;
+    const current = selected;
+    const nextGroup = neighbour(1);
+    const previousGroup = neighbour(-1);
+    return {
+      label: GROUP_LABEL[current.group],
+      files: groups[current.group].map((e) => ({ path: e.file.relPath, kind: e.kind })),
+      index: groups[current.group].findIndex((e) => e.file.relPath === current.path),
+      onSelect: (i: number) => {
+        const entry = groups[current.group][i];
+        if (!entry) return;
+        multi = new Set();
+        selected = { group: current.group, path: entry.file.relPath };
+      },
+      nextSet: nextGroup && (() => openGroup(nextGroup, false)),
+      previousSet: previousGroup && (() => openGroup(previousGroup, true)),
+    };
+  });
+
+  const toggleGroup = (group: Group) => {
+    const next = new Set(collapsed);
+    if (next.has(group)) next.delete(group);
+    else next.add(group);
+    collapsed = next;
+  };
+
+  /** Where a Shift+click range starts. */
+  let anchor: string | null = null;
+
+  /** The keys of the shown rows in order, from the list that holds both `row` and the row of `other`. */
+  const rowKeys = (row: HTMLElement, other: string): string[] => {
+    const selector = `li.file-row[data-key="${CSS.escape(other)}"]`;
+    let root: HTMLElement | null = row;
+    while (root && !root.querySelector(selector)) root = root.parentElement;
+    return root ? [...root.querySelectorAll<HTMLElement>("li.file-row[data-key]")].map((r) => r.dataset.key!) : [];
+  };
+
+  // Ctrl+click adds or removes a row, Shift+click picks every row from the last one clicked.
+  const clickRow = (ev: MouseEvent, e: Entry) => {
+    const k = key(e);
+    const current = selected ? `${selected.group}:${selected.path}` : null;
+    const from = anchor ?? current;
+    if (ev.shiftKey && from) {
+      const keys = rowKeys(ev.currentTarget as HTMLElement, from);
+      const a = keys.indexOf(from);
+      const b = keys.indexOf(k);
+      if (a >= 0 && b >= 0) {
+        multi = new Set(keys.slice(Math.min(a, b), Math.max(a, b) + 1));
+        selected = { group: e.group, path: e.file.relPath };
+        return;
+      }
+    }
+    anchor = k;
+    if (ev.ctrlKey || ev.metaKey) {
+      const next = new Set(multi.size ? multi : current ? [current] : []);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      multi = next;
+      if (next.has(k)) selected = { group: e.group, path: e.file.relPath };
+    } else {
+      multi = new Set();
+      selected = { group: e.group, path: e.file.relPath };
+    }
+  };
+
+  const rowMenu = (ev: MouseEvent, e: Entry) => {
+    // A right click outside the picked rows works on that row alone.
+    if (!multi.has(key(e))) {
+      multi = new Set();
+      selected = { group: e.group, path: e.file.relPath };
+      anchor = key(e);
+    }
+    const list = items(e);
+    if (list.length) contextMenu.open(ev, list);
+  };
+
+  const toggleDir = (k: string) => {
+    const next = new Set(collapsedDirs);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    collapsedDirs = next;
+  };
+
+  const byDir = (entries: Entry[]) => {
+    const map = new Map<string, Entry[]>();
+    for (const e of entries) {
+      const dir = dirName(e.file.relPath.replace(/\/$/, ""));
+      map.set(dir, [...(map.get(dir) ?? []), e]);
+    }
+    return [...map].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
+  };
+
+  /** Every collapsible node key, for Collapse All. */
+  const bucketKeys = (group: Group): string[] => {
+    const dirs = (prefix: string, entries: Entry[]) => (byDirectory.value ? byDir(entries).filter(([dir]) => dir).map(([dir]) => `${prefix}/${dir}`) : []);
+    if (!byFileType.value) return dirs(group, groups[group]);
+    return byType(groups[group]).flatMap(([type, items]) => [`${group}#${type}`, ...dirs(`${group}#${type}`, items)]);
+  };
+
+  // Toolbar actions work on the selected rows, like the IDE's.
+  const selectedEntries = $derived.by((): Entry[] => {
+    const keys = multi.size ? [...multi] : selected ? [`${selected.group}:${selected.path}`] : [];
+    return keys.flatMap((k) => {
+      const group = k.slice(0, k.indexOf(":")) as Group;
+      const entry = groups[group]?.find((e) => key(e) === k);
+      return entry ? [entry] : [];
+    });
+  });
+  const unique = (paths: string[]) => [...new Set(paths)];
+  const rollbackPaths = $derived(unique(selectedEntries.filter((e) => e.group !== "ignored").map((e) => e.file.relPath)));
+  const stashEntries = $derived(selectedEntries.filter((e) => e.group === "staged" || e.group === "unstaged" || e.group === "untracked"));
+  const stashPaths = $derived(unique(stashEntries.map((e) => e.file.relPath)));
+  /** The files picked with Ctrl or Shift, else every changed file; one file goes through its menu. */
+  const patchPaths = $derived(
+    multi.size ? rollbackPaths : unique(repo.status.filter((s) => s.unstaged !== "ignored").map((s) => s.relPath)),
+  );
+
+  usePalette(() => {
+    const changed = unique(repo.status.filter((s) => s.unstaged !== "ignored").map((s) => s.relPath));
+    const none = !changed.length && "No local changes";
+    return [
+      { label: "Apply patch…", group: "Changes", icon: ApplyPatchIcon, run: applyPatch },
+      { label: "Create patch of all changes…", group: "Changes", icon: PatchIcon, disabled: none, run: () => createPatch(changed) },
+      { label: "Stash all changes…", group: "Changes", icon: StashIcon, disabled: none, run: () => stash(changed, true) },
+    ];
+  });
+
+  const stashSilently = async () => {
+    if (!stashPaths.length) return;
+    const paths = stashPaths;
+    const untracked = stashEntries.some((e) => e.group === "untracked");
+    await act(`Stash ${paths.length} file(s)`, () => api.stashPush(id, null, untracked, false, paths));
+    notify("success", `Stashed ${paths.length} file${paths.length === 1 ? "" : "s"}`);
+  };
+  const expandAll = () => {
+    collapsed = new Set();
+    collapsedDirs = new Set();
+  };
+  const collapseAll = () => {
+    collapsed = new Set(order.filter((g) => groups[g].length > 0));
+    collapsedDirs = new Set(order.flatMap(bucketKeys));
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const ctrl = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (ctrl && e.altKey && k === "p") byDirectory.value = !byDirectory.value;
+    else if (ctrl && e.shiftKey && k === "h") stashSilently();
+    else if (ctrl && !e.shiftKey && !e.altKey && k === "d" && source) diffWindow = true;
+    else if (ctrl && e.altKey && k === "z" && rollbackPaths.length) discard(rollbackPaths);
+    else return;
+    e.preventDefault();
+  };
+</script>
+
+{#snippet triCheckbox(checked: boolean, mixed: boolean, onChange: (on: boolean) => void)}
+  <input
+    type="checkbox"
+    class="include"
+    title="Include in commit"
+    {checked}
+    indeterminate={mixed}
+    onclick={(e) => e.stopPropagation()}
+    onchange={(e) => onChange(e.currentTarget.checked)}
+  />
+{/snippet}
+
+{#snippet groupHeader(group: Group)}
+  {@const entries = groups[group]}
+  {@const paths = entries.map((e) => e.file.relPath)}
+  {@const count = paths.filter((p) => included.has(p)).length}
+  {@const partly = paths.some((p) => fileState(p) === "some")}
+  <div class="group-header">
+    <button class="tree-chevron" aria-label={collapsed.has(group) ? "Expand" : "Collapse"} onclick={() => toggleGroup(group)}>
+      <Icon of={collapsed.has(group) ? ChevronRight : ChevronDown} />
+    </button>
+    {#if checkable(group)}
+      {@render triCheckbox(count === paths.length && count > 0 && !partly, count > 0 && (count < paths.length || partly), (on) => setInclusion(paths, on))}
+    {/if}
+    <span>
+      {GROUP_LABEL[group]}
+      <span class="muted">{entries.length} file{entries.length === 1 ? "" : "s"}</span>
+    </span>
+    <span class="spacer"></span>
+    {#if group === "staged"}
+      <button class="small" onclick={() => unstage(paths)}>Unstage all</button>
+    {:else if checkable(group)}
+      <button class="small" onclick={() => stage(paths)}>Stage all</button>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet row(e: Entry, showDir: boolean)}
+  {@const k = key(e)}
+  <!-- Ignored folders come as one entry ending in a slash. -->
+  {@const folder = e.file.relPath.endsWith("/")}
+  {@const path = folder ? e.file.relPath.slice(0, -1) : e.file.relPath}
+  {@const isSelected = multi.size ? multi.has(k) : selected?.group === e.group && selected.path === e.file.relPath}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+  <li
+    class="file-row{isSelected ? ' selected' : ''}"
+    data-key={k}
+    onmousedown={(ev) => ev.shiftKey && ev.preventDefault()}
+    onclick={(ev) => clickRow(ev, e)}
+    oncontextmenu={(ev) => rowMenu(ev, e)}
+  >
+    {#if checkable(e.group)}
+      {@render triCheckbox(fileState(e.file.relPath) === "all", fileState(e.file.relPath) === "some", (on) => setInclusion([e.file.relPath], on))}
+    {:else}
+      <span class="include"></span>
+    {/if}
+    {#if folder}<FolderIcon />{:else}<FileIcon path={e.file.relPath} />{/if}
+    <span class="file-name kind-{e.kind}">{baseName(path)}</span>
+    {#if showDir}<span class="file-dir">{dirName(path)}</span>{/if}
+    {#if e.file.renamedFrom}<span class="muted small-text">← {e.file.renamedFrom}</span>{/if}
+  </li>
+{/snippet}
+
+<!-- A collapsible node over some entries: a folder (`type` false) or a file type. -->
+{#snippet bucket(group: Group, k: string, label: string, items: Entry[], type: boolean)}
+  {@const isOpen = !collapsedDirs.has(k)}
+  {@const paths = items.map((e) => e.file.relPath)}
+  {@const states = paths.map(fileState)}
+  <li>
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="file-row dir-row" onclick={() => toggleDir(k)}>
+      <span class="tree-chevron"><Icon of={isOpen ? ChevronDown : ChevronRight} /></span>
+      {#if checkable(group)}
+        {@render triCheckbox(
+          states.every((x) => x === "all"),
+          states.some((x) => x !== "none") && !states.every((x) => x === "all"),
+          (on) => setInclusion(paths, on),
+        )}
+      {/if}
+      {#if !type}
+        <FolderIcon open={isOpen} />
+      {:else if fileType(items[0].file.relPath) === "/"}
+        <FolderIcon />
+      {:else}
+        <FileIcon path={items[0].file.relPath} />
+      {/if}
+      <span class="file-name">{label}</span>
+      <span class="file-dir">{items.length} file{items.length === 1 ? "" : "s"}</span>
+    </div>
+    {#if isOpen}
+      <ul class="list tree-children">
+        {#if type}
+          {@render dirRows(group, k, items)}
+        {:else}
+          {#each items as e (key(e))}{@render row(e, false)}{/each}
+        {/if}
+      </ul>
+    {/if}
+  </li>
+{/snippet}
+
+{#snippet dirRows(group: Group, prefix: string, entries: Entry[])}
+  {#if !byDirectory.value}
+    {#each entries as e (key(e))}{@render row(e, true)}{/each}
+  {:else}
+    {#each byDir(entries) as [dir, items] (dir)}
+      {#if dir}
+        {@render bucket(group, `${prefix}/${dir}`, dir, items, false)}
+      {:else}
+        {#each items as e (key(e))}{@render row(e, false)}{/each}
+      {/if}
+    {/each}
+  {/if}
+{/snippet}
+
+{#snippet entriesOf(group: Group)}
+  {#if !byFileType.value}
+    {@render dirRows(group, group, groups[group])}
+  {:else}
+    {#each byType(groups[group]) as [type, items] (type)}
+      {@render bucket(group, `${group}#${type}`, type, items, true)}
+    {/each}
+  {/if}
+{/snippet}
+
+<Split id="changes.list" dir="row" initial={400} min={260}>
+  {#snippet first()}
+    <Split id="changes.commit" dir="column" initial={260} min={150} sizeSecond>
+      {#snippet first()}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="changes-pane" tabindex="-1" onkeydown={onKeyDown}>
+          <div class="changes-toolbar">
+            <button class="icon" title="Refresh" onclick={refresh}>
+              <Icon of={RefreshIcon} />
+            </button>
+            <button class="icon" title="Rollback… (Ctrl+Alt+Z)" disabled={!rollbackPaths.length} onclick={() => discard(rollbackPaths)}>
+              <Icon of={RollbackIcon} />
+            </button>
+            <button class="icon" title="Show Diff (Ctrl+D)" disabled={!source} onclick={() => (diffWindow = true)}>
+              <Icon of={DiffIcon} />
+            </button>
+            <button class="icon" title="Stash Silently (Ctrl+Shift+H)" disabled={!stashPaths.length} onclick={stashSilently}>
+              <Icon of={StashIcon} />
+            </button>
+            <button
+              class="icon"
+              title={patchPaths.length ? `Create Patch… (${multi.size ? `${patchPaths.length} selected files` : "all changes"})` : "Create Patch…\nNo changes"}
+              disabled={!patchPaths.length}
+              onclick={() => createPatch(patchPaths)}
+            >
+              <Icon of={PatchIcon} />
+            </button>
+            <button class="icon" title="Apply Patch…" onclick={applyPatch}>
+              <Icon of={ApplyPatchIcon} />
+            </button>
+            <span class="view-options">
+              <button class="icon with-arrow{viewMenu ? ' active' : ''}" title="View Options" onclick={() => (viewMenu = !viewMenu)}>
+                <Icon of={EyeIcon} />
+              </button>
+              {#if viewMenu}
+                <ViewMenu onClose={() => (viewMenu = false)}>
+                  <MenuLabel>Group By</MenuLabel>
+                  <MenuToggle checked={byDirectory.value} onClick={() => (byDirectory.value = !byDirectory.value)} shortcut="Ctrl+Alt+P">Directory</MenuToggle>
+                  <MenuToggle checked={byFileType.value} onClick={() => (byFileType.value = !byFileType.value)}>File Type</MenuToggle>
+                  <MenuLabel>Show</MenuLabel>
+                  <MenuToggle checked={showIgnored.value} onClick={() => (showIgnored.value = !showIgnored.value)}>Ignored Files</MenuToggle>
+                </ViewMenu>
+              {/if}
+            </span>
+            <span class="toolbar-separator"></span>
+            <button class="icon" title="Expand All" onclick={expandAll}>
+              <Icon of={ExpandAllIcon} />
+            </button>
+            <button class="icon" title="Collapse All" onclick={collapseAll}>
+              <Icon of={FoldIcon} />
+            </button>
+          </div>
+          <div class="file-groups">
+            {#if repo.status.length === 0 && ignored.length === 0}<p class="empty">No local changes</p>{/if}
+            {#each order.filter((g) => groups[g].length > 0) as g (g)}
+              <section>
+                {@render groupHeader(g)}
+                {#if !collapsed.has(g)}
+                  <ul class="list tree-children">{@render entriesOf(g)}</ul>
+                {/if}
+              </section>
+            {/each}
+          </div>
+        </div>
+      {/snippet}
+      {#snippet second()}
+        {#key repo.info?.head ?? "HEAD"}
+          <CommitBox
+            include={repo.status.filter((f) => fileState(f.relPath) === "all").map((f) => f.path)}
+            partial={repo.status.filter((f) => fileState(f.relPath) === "some").map((f) => partialCommit(f.path, selections.get(f.relPath)!))}
+            exclude={groups.staged.filter((e) => !included.has(e.file.relPath)).map((e) => e.file.path)}
+            onCommitted={(commit: string) => {
+              selections = new Map();
+              onCommitted(commit);
+            }}
+            onStash={stashChecked}
+          />
+        {/key}
+      {/snippet}
+    </Split>
+  {/snippet}
+  {#snippet second()}
+    <section class="diff-pane">
+      {#if source}
+        <FileDiff {source} selection={diffSelection} nav={fileNav} />
+      {:else}
+        <p class="empty">Select a file to see its changes</p>
+      {/if}
+      {#if diffWindow && source}
+        <Modal title={source.path} wide="full" onClose={() => (diffWindow = false)}>
+          <FileDiff {source} selection={diffSelection} nav={fileNav} />
+        </Modal>
+      {/if}
+    </section>
+  {/snippet}
+</Split>

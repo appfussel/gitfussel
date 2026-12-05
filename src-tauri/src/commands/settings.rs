@@ -1,0 +1,53 @@
+use super::blocking;
+use crate::settings::Settings;
+use crate::state::AppState;
+use base64::Engine;
+use ide_core::{IdeError, IdeResult};
+use tauri::State;
+
+#[tauri::command]
+#[specta::specta]
+pub fn get_settings(state: State<'_, AppState>) -> Settings {
+    state.settings()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn save_settings(state: State<'_, AppState>, settings: Settings) {
+    ide_vcs::set_default_git_executable(settings.git_executable().as_deref());
+    state.update_settings(|s| *s = settings);
+}
+
+/// Version of the configured git, e.g. `2.47.1`.
+#[tauri::command]
+#[specta::specta]
+pub async fn git_version(state: State<'_, AppState>) -> IdeResult<String> {
+    let git = state.settings().git_executable();
+    let version = blocking(move || ide_vcs::git_version(git.as_deref())).await?;
+    // ide-vcs returns the whole `git --version` line.
+    Ok(version.strip_prefix("git version ").unwrap_or(&version).to_string())
+}
+
+const MAX_IMAGE_BYTES: u64 = 1024 * 1024;
+
+/// A PNG, JPEG or SVG file as a data URL, for a repository's avatar.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_image(path: String) -> IdeResult<String> {
+    blocking(move || {
+        let path = std::path::PathBuf::from(path);
+        let mime = match path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
+            Some("png") => "image/png",
+            Some("jpg" | "jpeg") => "image/jpeg",
+            Some("svg") => "image/svg+xml",
+            _ => return Err(IdeError::invalid("pick a PNG, JPEG or SVG file")),
+        };
+        let size = std::fs::metadata(&path).map_err(|e| IdeError::invalid(e.to_string()))?.len();
+        if size > MAX_IMAGE_BYTES {
+            return Err(IdeError::invalid("the picture is larger than 1 MB"));
+        }
+        let bytes = std::fs::read(&path).map_err(|e| IdeError::invalid(e.to_string()))?;
+        Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+    })
+    .await
+}
