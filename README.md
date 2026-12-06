@@ -1,10 +1,4 @@
-<p align="center">
-  <img src="src-tauri/icons/icon.svg" width="112" alt="">
-</p>
-
-<h1 align="center">gitfussel</h1>
-
-<p align="center">A small desktop Git client for Linux and Windows.</p>
+![gitfussel](docs/banner.png)
 
 ## Download
 
