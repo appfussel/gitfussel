@@ -1,23 +1,29 @@
-# gitfussel
+<p align="center">
+  <img src="src-tauri/icons/icon.svg" width="112" alt="">
+</p>
 
-A small desktop Git client built with Tauri and Svelte.
+<h1 align="center">gitfussel</h1>
 
-The Git backend (`crates/ide-core`, `crates/ide-vcs`) is vendored from
-[OpenIDEA](https://github.com/l0ng-ai/openidea), see [UPSTREAM.md](UPSTREAM.md).
+<p align="center">A small desktop Git client for Linux and Windows.</p>
+
+## Download
+
+Get the latest build from [Releases](../../releases):
+
+- **Linux:** `gitfussel-<version>-linux-x86_64.AppImage`, make it executable and run it
+- **Windows:** `gitfussel-<version>-windows-x64-portable.zip`, unpack and start `gitfussel.exe`
+
+Git has to be installed. Windows also needs the WebView2 runtime, which comes with Windows 10 and 11.
 
 ## Features
 
-- Changes: stage, unstage, rollback, hunk staging, commit, amend, commit and push
-- Diff: side by side or unified
-- Log: graph, filters by text, branch, user and path, commit details
-- Branches: checkout (smart checkout), create, rename, delete with restore, merge, rebase
-- Remotes: fetch, pull (merge or rebase), push with preview and force-with-lease,
-  credential prompts, background fetch
-- Stash, patches, tags, worktrees, remotes
-- Merge, rebase, cherry-pick and revert with continue, skip and abort; conflict
-  resolution with a three-way merge view; interactive rebase
-- File history with annotations
-- Console with git output
+- **Changes:** stage single lines or hunks, commit, amend, fixup and squash commits
+- **Log:** graph, filters, search by message or changed content, bisect
+- **Branches:** smart checkout, merge, rebase, interactive rebase, cherry-pick
+- **Remotes:** fetch in the background, pull, push with preview
+- **Conflicts:** three-way merge view
+- **More:** reflog, stashes, tags, worktrees, submodules, Git LFS, patches, file history
+- **Command palette:** every action by name, Ctrl+Shift+A or double Shift
 
 ## Development
 
@@ -26,18 +32,13 @@ pnpm install
 pnpm tauri dev
 ```
 
-```sh
-cargo check --workspace
-LC_ALL=C cargo test -p ide-vcs
-```
+Tests: `LC_ALL=C cargo test -p ide-vcs`
 
 ## License
 
-gitfussel is licensed under the GNU Affero General Public License v3.0 or later, see [LICENSE](LICENSE).
-The vendored crates in `crates/` keep their original Apache License 2.0, see
-[LICENSE-APACHE](LICENSE-APACHE) and [NOTICE](NOTICE).
+[AGPL-3.0-or-later](LICENSE).
 
-The colors in `src/catppuccin.css` come from [Catppuccin](https://github.com/catppuccin/palette) and the
-file icons in `src/assets/file-icons` from [catppuccin/vscode-icons](https://github.com/catppuccin/vscode-icons)
-(commit `b6915da`), both under the MIT License, see [src/assets/file-icons/LICENSE](src/assets/file-icons/LICENSE).
-To update the icons, run `node scripts/catppuccin-icons.mjs <path to a vscode-icons checkout>`.
+The Git backend in `crates/` is vendored from [OpenIDEA](https://github.com/l0ng-ai/openidea)
+under the Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE), [NOTICE](NOTICE), [UPSTREAM.md](UPSTREAM.md)).
+Colors and file icons are from [Catppuccin](https://github.com/catppuccin) under the MIT License
+([src/assets/file-icons/LICENSE](src/assets/file-icons/LICENSE)).
