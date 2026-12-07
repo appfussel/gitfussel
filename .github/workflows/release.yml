@@ -1,6 +1,6 @@
 name: Build
 
-# Pushes to main only build: that checks both platforms and fills the caches the tag builds
+# Pushes to main only build: that checks all platforms and fills the caches the tag builds
 # use, since a tag build cannot read caches made by another tag. Tags also publish a release.
 on:
   push:
@@ -27,6 +27,10 @@ jobs:
             name: linux
           - os: windows-latest
             name: windows
+          # One universal app for Apple Silicon and Intel Macs.
+          - os: macos-latest
+            name: macos
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -56,6 +60,8 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -78,6 +84,14 @@ jobs:
           mkdir -p out/gitfussel
           cp target/release/gitfussel.exe out/gitfussel/
           cd out && 7z a "gitfussel-$VERSION-windows-x64-portable.zip" gitfussel >/dev/null && rm -r gitfussel
+
+      # Not signed by Apple yet: "-" signs ad hoc, without that the app does not start at all.
+      - name: Build dmg
+        if: matrix.name == 'macos'
+        run: |
+          pnpm tauri build --target universal-apple-darwin --bundles dmg --config "{\"version\":\"$VERSION\",\"bundle\":{\"macOS\":{\"signingIdentity\":\"-\"}}}"
+          mkdir -p out
+          cp target/universal-apple-darwin/release/bundle/dmg/*.dmg "out/gitfussel-$VERSION-macos-universal.dmg"
 
       - uses: actions/upload-artifact@v4
         if: github.ref_type == 'tag'
