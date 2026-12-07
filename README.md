@@ -10,7 +10,7 @@ Get the latest build from [Releases](../../releases):
 
 Git has to be installed. Windows also needs the WebView2 runtime, which comes with Windows 10 and 11.
 
-The macOS app is not signed by Apple, so macOS refuses to open it at first. Either allow it under
+The macOS app is not signed by Apple as I am not willing to pay 100 $ per year to provide completely free software as long as it's not covered by [Steady](https://steady.page/de/appfussel) or [Patreon](https://www.patreon.com/cw/appfussel). So macOS refuses to open it at first. Either allow it under
 *System Settings → Privacy & Security → Open Anyway*, or run:
 
 ```sh
