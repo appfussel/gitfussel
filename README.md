@@ -52,30 +52,30 @@ Colors and file icons are from [Catppuccin](https://github.com/catppuccin) under
 
 ## AI Disclosure
 
-✋ Human only · 🤝 AI-assisted (reviewed and adjusted by a human) · 🤖 AI-generated
+👤 Human only · 🤝 AI-assisted (reviewed and adjusted by a human) · 🤖 AI-generated
 
 ### Design & Planning
-- ✋ Concept & feature planning
-- ✋ Interface and Usability
-- ✋ Architecture decisions
+- 👤 Concept & feature planning
+- 👤 Interface and Usability
+- 👤 Architecture decisions
 
 ### Development
-- ✋ Writing application code
+- 👤 Writing application code
 - 🤝 Refactoring
 - 🤝 Debugging
-- ✋ Bug fixing
-- ✋ Code review
+- 👤 Bug fixing
+- 👤 Code review
 
 ### Testing
 - 🤝 Writing automated tests
-- ✋ Manual testing
+- 👤 Manual testing
 
 ### Build & Deployment
 - 🤝 CI/CD pipeline
-- ✋ Release management & publishing
+- 👤 Release management & publishing
 
 ### Documentation & Assets
-- ✋ README
+- 👤 README
 - 🤝 JSdoc / rustdoc
 
 > All AI-assisted work was done with the Enterprise Plan of Claude Code, which means none of the given input is allowed for AI training.
