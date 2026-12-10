@@ -58,6 +58,7 @@
 </script>
 
 <script lang="ts">
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
   import CommitDetails from "./log/CommitDetails.svelte";
@@ -199,11 +200,7 @@
       {#if error}
         <p class="error-text">{error}</p>
       {:else if shown.length === 0}
-        <div class="entry-empty">
-          <Icon of={HistoryIcon} size={28} />
-          <p>{entries.length ? "No entry matches" : "No reflog yet"}</p>
-          <p class="muted small-text">Every commit, checkout, reset, rebase or merge adds an entry here.</p>
-        </div>
+        <EmptyState icon={HistoryIcon} title={entries.length ? "No entry matches" : "No reflog yet"} text="Every commit, checkout, reset, rebase or merge adds an entry here." />
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="list entry-list" tabindex="0" role="listbox" aria-label="Reflog" onkeydown={onKeyDown}>
@@ -237,9 +234,9 @@
     {#if commit}
       {#key commit.id}<CommitDetails {commit} />{/key}
     {:else if missing}
-      <p class="empty">The commit is gone (garbage collected)</p>
+      <EmptyState icon={HistoryIcon} title="The commit is gone" text="Git cleaned it up: it was no longer reachable and old enough." />
     {:else if !entry}
-      <p class="empty">Select an entry</p>
+      <EmptyState icon={HistoryIcon} title="Select an entry" />
     {/if}
   {/snippet}
 </Split>

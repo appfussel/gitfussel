@@ -1,8 +1,10 @@
 <script lang="ts">
+  import EmptyState from "../components/EmptyState.svelte";
   import Split from "../components/Split.svelte";
   import CommitDetails from "../views/log/CommitDetails.svelte";
   import { formatLogTime } from "../views/log/time";
   import type { Commit } from "../lib/api";
+  import { CommitIcon } from "../lib/icons";
 
   let { commits }: { commits: Commit[] | null } = $props();
 
@@ -14,9 +16,9 @@
 </script>
 
 {#if !commits}
-  <p class="empty">Loading…</p>
+  <EmptyState title="Loading…" />
 {:else if commits.length === 0}
-  <p class="empty">No commits</p>
+  <EmptyState icon={CommitIcon} title="No commits" />
 {:else}
   <Split id="compare.commits" dir="row" initial={420} min={260} sizeSecond>
     {#snippet first()}

@@ -201,10 +201,43 @@ input[type="checkbox"]:disabled {
 .nowrap {
   white-space: nowrap;
 }
-.empty {
+/* Nothing to show: centred in the list or pane around it. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: auto;
+  padding: 36px 24px;
+  max-width: 360px;
   color: var(--fg-3);
-  padding: 24px;
   text-align: center;
+}
+.empty-state p {
+  margin: 0;
+}
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--bg-2);
+  color: var(--fg-3);
+}
+.empty-state-title {
+  color: var(--fg-2);
+  font-weight: 600;
+}
+.empty-state-text {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.empty-state-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
 }
 .error-text {
   color: var(--danger);
@@ -1386,18 +1419,6 @@ button.icon.favorite {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.entry-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 40px 20px;
-  color: var(--fg-3);
-  text-align: center;
-}
-.entry-empty p {
-  margin: 0;
 }
 
 /* Layout */

@@ -41,6 +41,7 @@
 
 <script lang="ts">
   import { save } from "@tauri-apps/plugin-dialog";
+  import EmptyState from "../components/EmptyState.svelte";
   import GraphCell from "../components/GraphCell.svelte";
   import Icon from "../components/Icon.svelte";
   import MenuLabel from "../components/MenuLabel.svelte";
@@ -658,7 +659,7 @@
     {/snippet}
     {#snippet second()}
       <div class="commit-details">
-        {#if commit}<CommitDetails {commit} search={baseQuery.content ? baseQuery : null} />{:else}<p class="empty">Select a commit</p>{/if}
+        {#if commit}<CommitDetails {commit} search={baseQuery.content ? baseQuery : null} />{:else}<EmptyState icon={CommitIcon} title="Select a commit" />{/if}
       </div>
     {/snippet}
   </Split>

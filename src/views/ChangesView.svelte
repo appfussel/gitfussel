@@ -81,6 +81,7 @@
   import { untrack } from "svelte";
   import CommitBox from "../components/CommitBox.svelte";
   import FileDiff, { type DiffSelection, type DiffSource, type FileNav } from "../components/FileDiff.svelte";
+  import EmptyState from "../components/EmptyState.svelte";
   import FileIcon from "../components/FileIcon.svelte";
   import FolderIcon from "../components/FolderIcon.svelte";
   import Icon from "../components/Icon.svelte";
@@ -101,6 +102,7 @@
   import { partialCommit, selectionState, type FileSelection } from "../lib/hunks";
   import {
     ApplyPatchIcon,
+    CheckIcon,
     ChevronDown,
     ChevronRight,
     CommitIcon,
@@ -844,7 +846,7 @@
             </button>
           </div>
           <div class="file-groups">
-            {#if repo.status.length === 0 && ignored.length === 0}<p class="empty">No local changes</p>{/if}
+            {#if repo.status.length === 0 && ignored.length === 0}<EmptyState icon={CheckIcon} title="No local changes" text="The working tree matches the last commit." />{/if}
             {#each order.filter((g) => groups[g].length > 0) as g (g)}
               <section>
                 {@render groupHeader(g)}
@@ -879,7 +881,7 @@
       {:else if source}
         <FileDiff {source} selection={diffSelection} nav={fileNav} />
       {:else}
-        <p class="empty">Select a file to see its changes</p>
+        <EmptyState icon={DiffIcon} title="Select a file to see its changes" />
       {/if}
       {#if diffWindow && source}
         <Modal title={source.path} wide="full" onClose={() => (diffWindow = false)}>

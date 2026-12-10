@@ -14,6 +14,7 @@
 </script>
 
 <script lang="ts">
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
   import { api, baseName, errorMessage, type LfsOverview } from "../lib/api";
@@ -125,12 +126,9 @@
           </p>
         {/if}
         {#if overview.patterns.length === 0}
-          <div class="entry-empty">
-            <Icon of={LfsIcon} size={28} />
-            <p>No LFS patterns</p>
-            <p class="muted small-text">Large binary files (images, audio, models) go to LFS storage; Git only keeps a small pointer.</p>
+          <EmptyState icon={LfsIcon} title="No LFS patterns" text="Large binary files (images, audio, models) go to LFS storage; Git only keeps a small pointer.">
             <button class="primary" onclick={track}>Track Files…</button>
-          </div>
+          </EmptyState>
         {:else}
           <ul class="list entry-list" aria-label="LFS patterns">
             {#each overview.patterns as pattern (pattern)}
@@ -180,7 +178,7 @@
           {/each}
         </ul>
       {:else}
-        <p class="empty">{overview?.files.length ? "No file matches" : "No files in LFS"}</p>
+        <EmptyState icon={overview?.files.length ? SearchIcon : LfsIcon} title={overview?.files.length ? "No file matches" : "No files in LFS"} />
       {/if}
     </div>
   {/snippet}

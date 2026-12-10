@@ -10,6 +10,7 @@
 
 <script lang="ts">
   import Dropdown from "../components/Dropdown.svelte";
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
   import { api, formatTime, logQuery, type Branch, type Commit, type Remote } from "../lib/api";
@@ -490,10 +491,7 @@
         {/if}
       </div>
       {#if rows.length === 0}
-        <div class="entry-empty">
-          <Icon of={BranchIcon} size={28} />
-          <p>No branches</p>
-        </div>
+        <EmptyState icon={BranchIcon} title="No branches" />
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="list entry-list" tabindex="0" role="listbox" aria-label="Branches" onkeydown={onKeyDown}>
@@ -556,7 +554,7 @@
   {#snippet second()}
     {@const row = selected ? byName.get(selected) : null}
     {#if !row}
-      <p class="empty">Select a branch</p>
+      <EmptyState icon={BranchIcon} title="Select a branch" />
     {:else}
       {@const tip = tips[row.name]}
       {@const n = counts[row.name]}
@@ -655,7 +653,7 @@
           {#if shownCommit}
             {#key shownCommit.id}<CommitDetails commit={shownCommit} />{/key}
           {:else}
-            <p class="empty">No commit</p>
+            <EmptyState title="No commit" />
           {/if}
         {/snippet}
       </Split>

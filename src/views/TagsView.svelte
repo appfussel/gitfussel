@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
   import { api, formatTime, logQuery, type Commit, type Remote, type RemoteTag } from "../lib/api";
@@ -6,7 +7,7 @@
   import { useBranchActions } from "../lib/branchActions";
   import { contextMenu, unless, type MenuItem } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
-  import { CopyIcon, LogIcon, PlusIcon, PushIcon, RefreshIcon, RemoteIcon, SearchIcon, TagIcon, TrashIcon } from "../lib/icons";
+  import { CopyIcon, FetchIcon, LogIcon, PlusIcon, PushIcon, RefreshIcon, RemoteIcon, SearchIcon, TagIcon, TrashIcon } from "../lib/icons";
   import { Picks } from "../lib/picks.svelte";
   import { remoteTags } from "../lib/remoteTags.svelte";
   import { useRepo } from "../lib/repo.svelte";
@@ -261,13 +262,9 @@
         </p>
       {/if}
       {#if all.length === 0}
-        <div class="entry-empty">
-          <Icon of={TagIcon} size={28} />
-          <p>No tags</p>
-          <p class="muted small-text">Create one with New Tag, or from a commit's menu in the log.</p>
-        </div>
+        <EmptyState icon={TagIcon} title="No tags" text="Create one with New Tag, or from a commit's menu in the log." />
       {:else if visible.length === 0}
-        <p class="empty">{filter ? `No tag matches “${filter}”` : "No tag matches the filter"}</p>
+        <EmptyState icon={SearchIcon} title={filter ? `No tag matches “${filter}”` : "No tag matches the filter"} />
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="list entry-list" tabindex="0" role="listbox" aria-label="Tags" onkeydown={onKeyDown}>
@@ -313,8 +310,10 @@
     {@const commit = selected ? commits[selected] : null}
     {#if commit}
       {#key commit.id}<CommitDetails {commit} />{/key}
-    {:else}
-      <p class="empty">{!selected ? "Select a tag" : local.has(selected) ? "" : "This commit is not in the repository yet. Fetch to get it."}</p>
+    {:else if !selected}
+      <EmptyState icon={TagIcon} title="Select a tag" />
+    {:else if !local.has(selected)}
+      <EmptyState icon={FetchIcon} title="Not in this repository yet" text="Fetch to get the commit of this tag." />
     {/if}
   {/snippet}
 </Split>
