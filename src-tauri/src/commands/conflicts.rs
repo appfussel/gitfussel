@@ -22,6 +22,23 @@ pub async fn accept_conflict_side(app: AppHandle, id: String, paths: Vec<String>
     with_repo(&app, &id, move |r| r.accept_conflict_side(&abs(r, &paths), side)).await
 }
 
+/// Conflict blocks still open in each file, counted by their `<<<<<<<` markers in the working tree.
+/// `None` for a file without text to count: deleted on one side, binary or unreadable.
+#[tauri::command]
+#[specta::specta]
+pub async fn conflict_markers(app: AppHandle, id: String, paths: Vec<String>) -> IdeResult<Vec<Option<u32>>> {
+    with_repo(&app, &id, move |r| Ok(paths.iter().map(|p| markers(&r.root().join(p))).collect())).await
+}
+
+fn markers(file: &std::path::Path) -> Option<u32> {
+    let bytes = std::fs::read(file).ok()?;
+    if bytes.contains(&0) {
+        return None;
+    }
+    let count = bytes.split(|&b| b == b'\n').filter(|line| line.starts_with(b"<<<<<<<")).count();
+    Some(count as u32)
+}
+
 /// Saves the merged text of a conflicted file and marks it resolved.
 #[tauri::command]
 #[specta::specta]

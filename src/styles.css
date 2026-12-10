@@ -2991,7 +2991,7 @@ kbd {
   background: var(--selected);
 }
 .conflict-file {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
 }
@@ -4785,7 +4785,7 @@ body.resizing-row * {
 .submodule-error {
   padding: 16px 18px;
 }
-.submodule-chip {
+.row-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -4798,7 +4798,15 @@ body.resizing-row * {
   line-height: 17px;
   white-space: nowrap;
 }
-.submodule-chip.pointer {
+.row-chip.conflict {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+}
+.row-chip.done {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+}
+.row-chip.pointer {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   color: var(--accent);
   font-family: var(--mono);

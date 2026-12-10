@@ -165,6 +165,7 @@ macro_rules! all_commands {
             crate::commands::conflicts::merge_sides,
             crate::commands::conflicts::merge_versions,
             crate::commands::conflicts::accept_conflict_side,
+            crate::commands::conflicts::conflict_markers,
             crate::commands::conflicts::resolve_conflict,
             crate::commands::history::blame,
             crate::commands::patch::export_patch,

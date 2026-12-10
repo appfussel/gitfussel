@@ -175,6 +175,11 @@ export const commands = {
 	/**  Base, yours, theirs and the automatic merge of a conflicted file. */
 	mergeVersions: (id: string, path: string) => __TAURI_INVOKE<MergeVersions>("merge_versions", { id, path }),
 	acceptConflictSide: (id: string, paths: string[], side: ConflictSide) => __TAURI_INVOKE<null>("accept_conflict_side", { id, paths, side }),
+	/**
+	 *  Conflict blocks still open in each file, counted by their `<<<<<<<` markers in the working tree.
+	 *  `None` for a file without text to count: deleted on one side, binary or unreadable.
+	 */
+	conflictMarkers: (id: string, paths: string[]) => __TAURI_INVOKE<(number | null)[]>("conflict_markers", { id, paths }),
 	/**  Saves the merged text of a conflicted file and marks it resolved. */
 	resolveConflict: (id: string, path: string, content: string) => __TAURI_INVOKE<null>("resolve_conflict", { id, path, content }),
 	/**  Annotates a file: the working tree version, or the version at `revision`. */

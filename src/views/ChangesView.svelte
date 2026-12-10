@@ -92,6 +92,7 @@
   import SubmoduleChange from "../components/SubmoduleChange.svelte";
   import ViewMenu from "../components/ViewMenu.svelte";
   import FileViewer from "../dialogs/FileViewer.svelte";
+  import { sideLabels } from "../dialogs/ConflictsDialog.svelte";
   import MergeDialog from "../dialogs/MergeDialog.svelte";
   import PatchPreview from "../dialogs/PatchPreview.svelte";
   import { api, dirName, shortId, type Submodule } from "../lib/api";
@@ -102,6 +103,8 @@
   import { partialCommit, selectionState, type FileSelection } from "../lib/hunks";
   import {
     ApplyPatchIcon,
+    ArrowLeftIcon,
+    ArrowRightIcon,
     CheckIcon,
     ChevronDown,
     ChevronRight,
@@ -125,6 +128,7 @@
   } from "../lib/icons";
   import { inRepo, openItems } from "../lib/open";
   import { tabs } from "../lib/tabs.svelte";
+  import { useOperation } from "../lib/operation.svelte";
   import { usePalette } from "../lib/palette.svelte";
   import { useRepo } from "../lib/repo.svelte";
   import { stored } from "../lib/stored.svelte";
@@ -299,6 +303,14 @@
 
   const stage = (paths: string[]) => act(`Stage ${paths.length} file(s)`, () => api.stage(id, paths));
   const unstage = (paths: string[]) => act(`Unstage ${paths.length} file(s)`, () => api.unstage(id, paths));
+  const operation = useOperation();
+  const sides = $derived(sideLabels(operation.current?.sides));
+  const acceptSide = async (paths: string[], side: "ours" | "theirs") => {
+    const label = side === "ours" ? sides.yours : sides.theirs;
+    const text = `Keep the version of ${label} in ${paths.length} files? Changes you made to them are replaced.`;
+    if (paths.length > 1 && !(await confirm(`Accept ${label}`, text, `Accept ${label}`, true))) return;
+    await act(`Accept ${label} for ${paths.length} file(s)`, () => api.acceptConflictSide(id, paths, side));
+  };
   const discard = async (paths: string[]) => {
     if (await confirm("Rollback changes", `Discard all local changes in ${paths.length} file(s)? Unversioned files are deleted.`, "Rollback", true)) {
       await act(`Rollback ${paths.length} file(s)`, () => api.discard(id, paths));
@@ -414,7 +426,12 @@
       return [...list, ...openItems(absolute, missing)];
     }
     if (e.group === "conflicts") {
-      list.push({ label: "Resolve…", icon: MergeIcon, run: () => show(MergeDialog, (close) => ({ path: e.file.relPath, onClose: () => close() })).then(refresh) });
+      if (single) list.push({ label: "Resolve…", icon: MergeIcon, run: () => show(MergeDialog, (close) => ({ path: e.file.relPath, onClose: () => close() })).then(refresh) });
+      list.push(
+        { label: `Accept Yours (${sides.yours})`, icon: ArrowLeftIcon, run: () => acceptSide(paths, "ours") },
+        { label: `Accept Theirs (${sides.theirs})`, icon: ArrowRightIcon, run: () => acceptSide(paths, "theirs") },
+        "separator",
+      );
     }
     if (e.group === "staged") list.push({ label: "Unstage", icon: MinusIcon, run: () => unstage(paths) });
     else list.push({ label: "Stage", icon: PlusIcon, run: () => stage(paths) });
@@ -670,7 +687,11 @@
       {#if group === "submodules"}<span class="muted small-text">· commits only update the pointer</span>{/if}
     </span>
     <span class="spacer"></span>
-    {#if group === "staged"}
+    {#if group === "conflicts"}
+      {@const all = entries.map((e) => e.file.relPath)}
+      <button class="small" title="Keep the version of {sides.yours} in every conflicted file" onclick={() => acceptSide(all, "ours")}>All Yours</button>
+      <button class="small" title="Keep the version of {sides.theirs} in every conflicted file" onclick={() => acceptSide(all, "theirs")}>All Theirs</button>
+    {:else if group === "staged"}
       <button class="small" onclick={() => unstage(paths)}>Unstage all</button>
     {:else if checkable(group) && group !== "submodules"}
       <button class="small" onclick={() => stage(paths)}>Stage all</button>
@@ -678,20 +699,33 @@
   </div>
 {/snippet}
 
+<!-- How many conflict blocks are left; none left means the file only needs staging. -->
+{#snippet conflictState(file: FileStatus)}
+  {@const open = repo.conflictMarkers[file.relPath]}
+  {#if open != null}
+    <span class="spacer"></span>
+    {#if open > 0}
+      <span class="row-chip conflict" title="Conflict blocks still marked with <<<<<<< in the file">{open} conflict{open === 1 ? "" : "s"}</span>
+    {:else}
+      <span class="row-chip done" title="No conflict markers left: stage the file to mark it resolved">no markers left</span>
+    {/if}
+  {/if}
+{/snippet}
+
 <!-- Where the pointer would move, and what changed inside, as chips at the end of the row. -->
 {#snippet submoduleState(file: FileStatus)}
   {@const sub = submoduleAt.get(file.relPath)}
   <span class="spacer"></span>
   {#if sub && !sub.current}
-    <span class="submodule-chip">not initialized</span>
+    <span class="row-chip">not initialized</span>
   {:else if sub}
     {#if sub.changes}
-      <span class="submodule-chip" title="Files changed inside {file.relPath}: commit them in the submodule">
+      <span class="row-chip" title="Files changed inside {file.relPath}: commit them in the submodule">
         {sub.changes} changed inside
       </span>
     {/if}
     {#if recordable(file)}
-      <span class="submodule-chip pointer" title="A commit here moves the pointer of {file.relPath} to this commit">
+      <span class="row-chip pointer" title="A commit here moves the pointer of {file.relPath} to this commit">
         <Icon of={CommitIcon} size={12} />{pointerTo(file)}
       </span>
     {/if}
@@ -728,6 +762,7 @@
     {#if showDir}<span class="file-dir">{dirName(path)}</span>{/if}
     {#if e.file.renamedFrom}<span class="muted small-text">← {e.file.renamedFrom}</span>{/if}
     {#if e.group === "submodules"}{@render submoduleState(e.file)}{/if}
+    {#if e.group === "conflicts"}{@render conflictState(e.file)}{/if}
   </li>
 {/snippet}
 
