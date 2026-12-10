@@ -60,7 +60,7 @@ Colors and file icons are from [Catppuccin](https://github.com/catppuccin) under
 - 👤 Architecture decisions
 
 ### Development
-- 👤 Writing application code
+- 🤝 Writing application code
 - 🤝 Refactoring
 - 🤝 Debugging
 - 👤 Bug fixing
