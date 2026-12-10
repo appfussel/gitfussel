@@ -75,11 +75,11 @@
     <RepoAvatar {name} {path} />
     <span class="repo-entry-text">
       <span class="repo-entry-name">{name}</span>
-      <span class="repo-entry-path">{missing ? `${path} (not found)` : path}</span>
+      <span class="repo-entry-path ellipsis-start" title={path}><bdi>{missing ? `${path} (not found)` : path}</bdi></span>
       {#if branch}
         <span class="repo-entry-branch">
           <Icon of={BranchIcon} size={14} />
-          {branch}
+          <span class="ellipsis-start" title={branch}><bdi>{branch}</bdi></span>
         </span>
       {/if}
     </span>

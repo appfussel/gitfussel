@@ -3187,6 +3187,7 @@ kbd {
 }
 .repo-entry-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
@@ -3197,14 +3198,28 @@ kbd {
 .repo-entry-path {
   color: var(--fg-2);
   font-size: 12px;
-  word-break: break-all;
 }
 .repo-entry-branch {
-  display: inline-flex;
+  display: flex;
+  min-width: 0;
   align-items: center;
   gap: 6px;
   color: var(--fg-2);
   font-size: 12px;
+}
+
+/* Cuts long text at the start, so the end (file name, last branch segment) stays visible */
+.ellipsis-start {
+  direction: rtl;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ellipsis-start > bdi {
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 /* Branch menu */
