@@ -1,8 +1,11 @@
 name: Build
 
-# Pushes to main only build: that checks all platforms and fills the caches the tag builds
-# use, since a tag build cannot read caches made by another tag. Tags also publish a release.
+# Pull requests and pushes to main only build. Pushes to main also fill the caches the tag
+# builds use, since a tag build cannot read caches made by another tag. Tags also publish a release.
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
@@ -10,7 +13,7 @@ on:
       - "v[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -104,6 +107,8 @@ jobs:
     if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
