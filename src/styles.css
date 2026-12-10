@@ -4781,3 +4781,59 @@ body.resizing-row * {
   flex-wrap: wrap;
   gap: 6px;
 }
+.rebase-table .dropdown {
+  width: 96px;
+}
+.form .field .dropdown-button {
+  font-weight: 400;
+  letter-spacing: 0;
+  padding: 5px 9px;
+}
+
+/* Pull dialog */
+.push-state.behind {
+  color: var(--accent);
+}
+.push-target .dropdown {
+  min-width: 200px;
+}
+.pull-hows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pull-how {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    border-color 0.1s,
+    background-color 0.1s;
+}
+.pull-how:hover {
+  border-color: var(--accent);
+}
+.pull-how.on {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.pull-how input {
+  display: none;
+}
+.pull-how > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--fg-3);
+}
+.pull-how.on > svg {
+  color: var(--accent);
+}
+.pull-how-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

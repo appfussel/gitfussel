@@ -9,6 +9,7 @@
     onChange,
     onKeyDown,
     label,
+    labelOf = (v: T) => v,
     disabled = false,
   }: {
     value: T;
@@ -16,6 +17,8 @@
     onChange: (value: T) => void;
     onKeyDown?: (e: KeyboardEvent) => void;
     label?: string;
+    /** The text shown for an option; the value itself by default. */
+    labelOf?: (value: T) => string;
     disabled?: boolean;
   } = $props();
 
@@ -64,7 +67,7 @@
       e.preventDefault();
       open = false;
     } else if (e.key.length === 1) {
-      const match = options.find((o) => o.toLowerCase().startsWith(e.key.toLowerCase()));
+      const match = options.find((o) => labelOf(o).toLowerCase().startsWith(e.key.toLowerCase()));
       if (match) onChange(match);
     }
   };
@@ -81,7 +84,7 @@
     onclick={toggle}
     onkeydown={keyDown}
   >
-    <span>{value}</span>
+    <span>{labelOf(value)}</span>
     <Icon of={ChevronDown} />
   </button>
   {#if open}
@@ -97,7 +100,7 @@
       {#each options as option (option)}
         <li>
           <button type="button" role="option" aria-selected={option === value} class={option === value ? "selected" : undefined} tabindex={-1} onclick={() => pick(option)}>
-            {option}
+            {labelOf(option)}
           </button>
         </li>
       {/each}
