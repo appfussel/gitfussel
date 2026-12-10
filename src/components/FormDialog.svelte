@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { FormRequest, Values } from "../lib/dialogs.svelte";
+  import Dropdown from "./Dropdown.svelte";
   import Modal from "./Modal.svelte";
 
   let { request, close }: { request: FormRequest; close: (v: Values | null) => void } = $props();
@@ -25,14 +26,17 @@
           {f.label}
         </label>
       {:else if f.type === "select"}
-        <label>
+        {@const options = f.options}
+        <div class="field">
           <span>{f.label}</span>
-          <select bind:value={values[f.name]}>
-            {#each f.options as o (o.value)}
-              <option value={o.value}>{o.label}</option>
-            {/each}
-          </select>
-        </label>
+          <Dropdown
+            value={String(values[f.name] ?? "")}
+            options={options.map((o) => o.value)}
+            labelOf={(v) => options.find((o) => o.value === v)?.label ?? v}
+            onChange={(v) => (values[f.name] = v)}
+            label={f.label}
+          />
+        </div>
       {:else if f.type === "textarea"}
         <label>
           <span>{f.label}</span>

@@ -2,7 +2,7 @@
   import { baseName } from "../lib/api";
   import type { ChangeKind, FileStatus } from "../lib/api";
 
-  type Group = "conflicts" | "staged" | "unstaged" | "untracked" | "ignored";
+  type Group = "conflicts" | "staged" | "unstaged" | "untracked" | "submodules" | "ignored";
   type Entry = { group: Group; file: FileStatus; kind: ChangeKind };
 
   const GROUP_LABEL: Record<Group, string> = {
@@ -10,10 +10,11 @@
     staged: "Staged",
     unstaged: "Changes",
     untracked: "Unversioned files",
+    submodules: "Submodules",
     ignored: "Ignored files",
   };
 
-  const ORDER: Group[] = ["conflicts", "staged", "unstaged", "untracked", "ignored"];
+  const ORDER: Group[] = ["conflicts", "staged", "unstaged", "untracked", "submodules", "ignored"];
   /** Groups whose files can be checked for the commit. */
   const checkable = (g: Group) => g !== "conflicts" && g !== "ignored";
 
@@ -80,6 +81,7 @@
   import { untrack } from "svelte";
   import CommitBox from "../components/CommitBox.svelte";
   import FileDiff, { type DiffSelection, type DiffSource, type FileNav } from "../components/FileDiff.svelte";
+  import EmptyState from "../components/EmptyState.svelte";
   import FileIcon from "../components/FileIcon.svelte";
   import FolderIcon from "../components/FolderIcon.svelte";
   import Icon from "../components/Icon.svelte";
@@ -87,11 +89,13 @@
   import MenuToggle from "../components/MenuToggle.svelte";
   import Modal from "../components/Modal.svelte";
   import Split from "../components/Split.svelte";
+  import SubmoduleChange from "../components/SubmoduleChange.svelte";
   import ViewMenu from "../components/ViewMenu.svelte";
   import FileViewer from "../dialogs/FileViewer.svelte";
+  import { sideLabels } from "../dialogs/ConflictsDialog.svelte";
   import MergeDialog from "../dialogs/MergeDialog.svelte";
   import PatchPreview from "../dialogs/PatchPreview.svelte";
-  import { api, dirName } from "../lib/api";
+  import { api, dirName, shortId, type Submodule } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { contextMenu, type MenuItem } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
@@ -99,8 +103,12 @@
   import { partialCommit, selectionState, type FileSelection } from "../lib/hunks";
   import {
     ApplyPatchIcon,
+    ArrowLeftIcon,
+    ArrowRightIcon,
+    CheckIcon,
     ChevronDown,
     ChevronRight,
+    CommitIcon,
     DiffIcon,
     ExpandAllIcon,
     EyeIcon,
@@ -110,13 +118,17 @@
     LfsIcon,
     MergeIcon,
     MinusIcon,
+    OpenTabIcon,
     PatchIcon,
     PlusIcon,
     RefreshIcon,
     RollbackIcon,
     StashIcon,
+    SubmoduleIcon,
   } from "../lib/icons";
   import { inRepo, openItems } from "../lib/open";
+  import { tabs } from "../lib/tabs.svelte";
+  import { useOperation } from "../lib/operation.svelte";
   import { usePalette } from "../lib/palette.svelte";
   import { useRepo } from "../lib/repo.svelte";
   import { stored } from "../lib/stored.svelte";
@@ -159,11 +171,48 @@
     };
   });
 
+  let submodules = $state.raw<Submodule[]>([]);
+  $effect(() => {
+    repo.version;
+    let alive = true;
+    api.submodules(id).then(
+      (list) => alive && (submodules = list),
+      () => alive && (submodules = []),
+    );
+    return () => {
+      alive = false;
+    };
+  });
+  const submoduleAt = $derived(new Map(submodules.map((s) => [s.path, s])));
+
+  /**
+   * Whether a commit can take the submodule's entry: it points at another commit than the index,
+   * or that is staged already. Edits inside it alone are committed in the submodule itself.
+   */
+  const recordable = (file: FileStatus) => {
+    const sub = submoduleAt.get(file.relPath);
+    return !sub || file.staged !== null || (sub.current !== null && sub.current !== sub.recorded);
+  };
+  const committable = (path: string) => {
+    const file = repo.status.find((f) => f.relPath === path);
+    return !file || recordable(file);
+  };
+
+  /** The commit a commit here would point the submodule to. */
+  const pointerTo = (file: FileStatus) => {
+    const sub = submoduleAt.get(file.relPath);
+    return sub ? shortId(sub.current ?? sub.recorded) : "";
+  };
+
   const groups = $derived.by(() => {
-    const out: Record<Group, Entry[]> = { conflicts: [], staged: [], unstaged: [], untracked: [], ignored: [] };
+    const out: Record<Group, Entry[]> = { conflicts: [], staged: [], unstaged: [], untracked: [], submodules: [], ignored: [] };
     for (const file of repo.status) {
       if (file.unstaged === "conflicted") {
         out.conflicts.push({ group: "conflicts", file, kind: "conflicted" });
+        continue;
+      }
+      if (submoduleAt.has(file.relPath)) {
+        out.submodules.push({ group: "submodules", file, kind: file.unstaged ?? file.staged ?? "modified" });
         continue;
       }
       if (file.staged) out.staged.push({ group: "staged", file, kind: file.staged });
@@ -183,6 +232,8 @@
       const next = new Set([...included].filter((p) => paths.has(p)));
       for (const f of status) {
         if (known.has(f.relPath)) continue;
+        // A moved submodule pointer is taken on purpose only, unless it is staged already.
+        if (submoduleAt.has(f.relPath) && !f.staged) continue;
         const tracked = f.staged !== null || (f.unstaged !== null && f.unstaged !== "untracked" && f.unstaged !== "ignored");
         if (tracked && f.unstaged !== "conflicted") next.add(f.relPath);
       }
@@ -192,7 +243,20 @@
     });
   });
 
+  // The submodule list loads after the status: pointers ticked by default before it came are unticked again.
+  $effect(() => {
+    const at = submoduleAt;
+    untrack(() => {
+      const auto = repo.status.filter((f) => at.has(f.relPath) && !f.staged && included.has(f.relPath) && !chosen.has(f.relPath));
+      if (auto.length) included = new Set([...included].filter((p) => !auto.some((f) => f.relPath === p)));
+    });
+  });
+
+  /** Paths ticked or unticked by hand. */
+  const chosen = new Set<string>();
+
   const setInclusion = (paths: string[], on: boolean) => {
+    for (const p of paths) chosen.add(p);
     const next = new Set(included);
     for (const p of paths) {
       if (on) next.add(p);
@@ -207,7 +271,7 @@
   };
 
   const fileState = (path: string): "all" | "none" | "some" => {
-    if (!included.has(path)) return "none";
+    if (!included.has(path) || !committable(path)) return "none";
     const s = selections.get(path);
     return s ? selectionState(s) : "all";
   };
@@ -239,6 +303,14 @@
 
   const stage = (paths: string[]) => act(`Stage ${paths.length} file(s)`, () => api.stage(id, paths));
   const unstage = (paths: string[]) => act(`Unstage ${paths.length} file(s)`, () => api.unstage(id, paths));
+  const operation = useOperation();
+  const sides = $derived(sideLabels(operation.current?.sides));
+  const acceptSide = async (paths: string[], side: "ours" | "theirs") => {
+    const label = side === "ours" ? sides.yours : sides.theirs;
+    const text = `Keep the version of ${label} in ${paths.length} files? Changes you made to them are replaced.`;
+    if (paths.length > 1 && !(await confirm(`Accept ${label}`, text, `Accept ${label}`, true))) return;
+    await act(`Accept ${label} for ${paths.length} file(s)`, () => api.acceptConflictSide(id, paths, side));
+  };
   const discard = async (paths: string[]) => {
     if (await confirm("Rollback changes", `Discard all local changes in ${paths.length} file(s)? Unversioned files are deleted.`, "Rollback", true)) {
       await act(`Rollback ${paths.length} file(s)`, () => api.discard(id, paths));
@@ -338,8 +410,28 @@
     const gone = e.file.unstaged === "deleted" || (e.file.staged === "deleted" && !e.file.unstaged);
     const opening = single ? openItems(inRepo(repo.repo.root, e.file.relPath), gone && "Deleted in the working tree") : [];
     if (e.group === "ignored") return opening;
+    if (e.group === "submodules") {
+      const sub = submoduleAt.get(e.file.relPath);
+      const missing = !sub?.current && "Not initialized";
+      const absolute = inRepo(repo.repo.root, e.file.relPath);
+      if (e.file.staged) list.push({ label: "Unstage", icon: MinusIcon, run: () => unstage([e.file.relPath]) });
+      else
+        list.push({
+          label: "Stage Pointer Update",
+          icon: PlusIcon,
+          disabled: !recordable(e.file) && "Only changed inside",
+          run: () => stage([e.file.relPath]),
+        });
+      list.push("separator", { label: "Open in New Tab", icon: OpenTabIcon, disabled: missing, run: () => tabs.open(absolute, "new") });
+      return [...list, ...openItems(absolute, missing)];
+    }
     if (e.group === "conflicts") {
-      list.push({ label: "Resolve…", icon: MergeIcon, run: () => show(MergeDialog, (close) => ({ path: e.file.relPath, onClose: () => close() })).then(refresh) });
+      if (single) list.push({ label: "Resolve…", icon: MergeIcon, run: () => show(MergeDialog, (close) => ({ path: e.file.relPath, onClose: () => close() })).then(refresh) });
+      list.push(
+        { label: `Accept Yours (${sides.yours})`, icon: ArrowLeftIcon, run: () => acceptSide(paths, "ours") },
+        { label: `Accept Theirs (${sides.theirs})`, icon: ArrowRightIcon, run: () => acceptSide(paths, "theirs") },
+        "separator",
+      );
     }
     if (e.group === "staged") list.push({ label: "Unstage", icon: MinusIcon, run: () => unstage(paths) });
     else list.push({ label: "Stage", icon: PlusIcon, run: () => stage(paths) });
@@ -378,6 +470,8 @@
         return entry.file.relPath.endsWith("/") ? null : { kind: "untracked", path: entry.file.relPath };
       case "conflicts":
         return { kind: "conflict", path: entry.file.relPath };
+      case "submodules":
+        return null;
     }
   });
 
@@ -511,7 +605,7 @@
     });
   });
   const unique = (paths: string[]) => [...new Set(paths)];
-  const rollbackPaths = $derived(unique(selectedEntries.filter((e) => e.group !== "ignored").map((e) => e.file.relPath)));
+  const rollbackPaths = $derived(unique(selectedEntries.filter((e) => e.group !== "ignored" && e.group !== "submodules").map((e) => e.file.relPath)));
   const stashEntries = $derived(selectedEntries.filter((e) => e.group === "staged" || e.group === "unstaged" || e.group === "untracked"));
   const stashPaths = $derived(unique(stashEntries.map((e) => e.file.relPath)));
   /** The files picked with Ctrl or Shift, else every changed file; one file goes through its menu. */
@@ -557,11 +651,12 @@
   };
 </script>
 
-{#snippet triCheckbox(checked: boolean, mixed: boolean, onChange: (on: boolean) => void)}
+{#snippet triCheckbox(checked: boolean, mixed: boolean, onChange: (on: boolean) => void, disabled: string | false = false, title = "Include in commit")}
   <input
     type="checkbox"
     class="include"
-    title="Include in commit"
+    title={disabled || title}
+    disabled={!!disabled}
     {checked}
     indeterminate={mixed}
     onclick={(e) => e.stopPropagation()}
@@ -571,7 +666,7 @@
 
 {#snippet groupHeader(group: Group)}
   {@const entries = groups[group]}
-  {@const paths = entries.map((e) => e.file.relPath)}
+  {@const paths = entries.filter((e) => recordable(e.file)).map((e) => e.file.relPath)}
   {@const count = paths.filter((p) => included.has(p)).length}
   {@const partly = paths.some((p) => fileState(p) === "some")}
   <div class="group-header">
@@ -579,19 +674,62 @@
       <Icon of={collapsed.has(group) ? ChevronRight : ChevronDown} />
     </button>
     {#if checkable(group)}
-      {@render triCheckbox(count === paths.length && count > 0 && !partly, count > 0 && (count < paths.length || partly), (on) => setInclusion(paths, on))}
+      {@render triCheckbox(
+        count === paths.length && count > 0 && !partly,
+        count > 0 && (count < paths.length || partly),
+        (on) => setInclusion(paths, on),
+        !paths.length && "Nothing to record: only changed inside",
+      )}
     {/if}
     <span>
       {GROUP_LABEL[group]}
-      <span class="muted">{entries.length} file{entries.length === 1 ? "" : "s"}</span>
+      <span class="muted">{entries.length} {group === "submodules" ? "submodule" : "file"}{entries.length === 1 ? "" : "s"}</span>
+      {#if group === "submodules"}<span class="muted small-text">· commits only update the pointer</span>{/if}
     </span>
     <span class="spacer"></span>
-    {#if group === "staged"}
+    {#if group === "conflicts"}
+      {@const all = entries.map((e) => e.file.relPath)}
+      <button class="small" title="Keep the version of {sides.yours} in every conflicted file" onclick={() => acceptSide(all, "ours")}>All Yours</button>
+      <button class="small" title="Keep the version of {sides.theirs} in every conflicted file" onclick={() => acceptSide(all, "theirs")}>All Theirs</button>
+    {:else if group === "staged"}
       <button class="small" onclick={() => unstage(paths)}>Unstage all</button>
-    {:else if checkable(group)}
+    {:else if checkable(group) && group !== "submodules"}
       <button class="small" onclick={() => stage(paths)}>Stage all</button>
     {/if}
   </div>
+{/snippet}
+
+<!-- How many conflict blocks are left; none left means the file only needs staging. -->
+{#snippet conflictState(file: FileStatus)}
+  {@const open = repo.conflictMarkers[file.relPath]}
+  {#if open != null}
+    <span class="spacer"></span>
+    {#if open > 0}
+      <span class="row-chip conflict" title="Conflict blocks still marked with <<<<<<< in the file">{open} conflict{open === 1 ? "" : "s"}</span>
+    {:else}
+      <span class="row-chip done" title="No conflict markers left: stage the file to mark it resolved">no markers left</span>
+    {/if}
+  {/if}
+{/snippet}
+
+<!-- Where the pointer would move, and what changed inside, as chips at the end of the row. -->
+{#snippet submoduleState(file: FileStatus)}
+  {@const sub = submoduleAt.get(file.relPath)}
+  <span class="spacer"></span>
+  {#if sub && !sub.current}
+    <span class="row-chip">not initialized</span>
+  {:else if sub}
+    {#if sub.changes}
+      <span class="row-chip" title="Files changed inside {file.relPath}: commit them in the submodule">
+        {sub.changes} changed inside
+      </span>
+    {/if}
+    {#if recordable(file)}
+      <span class="row-chip pointer" title="A commit here moves the pointer of {file.relPath} to this commit">
+        <Icon of={CommitIcon} size={12} />{pointerTo(file)}
+      </span>
+    {/if}
+  {/if}
 {/snippet}
 
 {#snippet row(e: Entry, showDir: boolean)}
@@ -609,14 +747,22 @@
     oncontextmenu={(ev) => rowMenu(ev, e)}
   >
     {#if checkable(e.group)}
-      {@render triCheckbox(fileState(e.file.relPath) === "all", fileState(e.file.relPath) === "some", (on) => setInclusion([e.file.relPath], on))}
+      {@render triCheckbox(
+        fileState(e.file.relPath) === "all",
+        fileState(e.file.relPath) === "some",
+        (on) => setInclusion([e.file.relPath], on),
+        !recordable(e.file) && "Only changed inside: commit those in the submodule",
+        e.group === "submodules" ? `Point ${path} to ${pointerTo(e.file)} in this commit` : undefined,
+      )}
     {:else}
       <span class="include"></span>
     {/if}
-    {#if folder}<FolderIcon />{:else}<FileIcon path={e.file.relPath} />{/if}
+    {#if e.group === "submodules"}<Icon of={SubmoduleIcon} />{:else if folder}<FolderIcon />{:else}<FileIcon path={e.file.relPath} />{/if}
     <span class="file-name kind-{e.kind}">{baseName(path)}</span>
     {#if showDir}<span class="file-dir">{dirName(path)}</span>{/if}
     {#if e.file.renamedFrom}<span class="muted small-text">← {e.file.renamedFrom}</span>{/if}
+    {#if e.group === "submodules"}{@render submoduleState(e.file)}{/if}
+    {#if e.group === "conflicts"}{@render conflictState(e.file)}{/if}
   </li>
 {/snippet}
 
@@ -735,7 +881,7 @@
             </button>
           </div>
           <div class="file-groups">
-            {#if repo.status.length === 0 && ignored.length === 0}<p class="empty">No local changes</p>{/if}
+            {#if repo.status.length === 0 && ignored.length === 0}<EmptyState icon={CheckIcon} title="No local changes" text="The working tree matches the last commit." />{/if}
             {#each order.filter((g) => groups[g].length > 0) as g (g)}
               <section>
                 {@render groupHeader(g)}
@@ -752,7 +898,7 @@
           <CommitBox
             include={repo.status.filter((f) => fileState(f.relPath) === "all").map((f) => f.path)}
             partial={repo.status.filter((f) => fileState(f.relPath) === "some").map((f) => partialCommit(f.path, selections.get(f.relPath)!))}
-            exclude={groups.staged.filter((e) => !included.has(e.file.relPath)).map((e) => e.file.path)}
+            exclude={repo.status.filter((f) => f.staged && !included.has(f.relPath)).map((f) => f.path)}
             onCommitted={(commit: string) => {
               selections = new Map();
               onCommitted(commit);
@@ -765,10 +911,12 @@
   {/snippet}
   {#snippet second()}
     <section class="diff-pane">
-      {#if source}
+      {#if selected?.group === "submodules"}
+        <SubmoduleChange path={selected.path} />
+      {:else if source}
         <FileDiff {source} selection={diffSelection} nav={fileNav} />
       {:else}
-        <p class="empty">Select a file to see its changes</p>
+        <EmptyState icon={DiffIcon} title="Select a file to see its changes" />
       {/if}
       {#if diffWindow && source}
         <Modal title={source.path} wide="full" onClose={() => (diffWindow = false)}>

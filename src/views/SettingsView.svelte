@@ -174,7 +174,7 @@
 
       <SettingsCard id="protected" title="Protected branches" icon={BranchIcon}>
         <div class="settings-item stacked">
-          <span class="settings-hint">No force push and no history rewriting on these branches.</span>
+          <span class="settings-hint">No force push and no history rewriting on these branches. A repository can lift or add branches in its Project Settings.</span>
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div class="chip-input" onclick={(e) => (e.currentTarget.querySelector("input") as HTMLInputElement).focus()}>

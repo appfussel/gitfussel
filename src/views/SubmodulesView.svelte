@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
   import { api, baseName, shortId } from "../lib/api";
@@ -160,12 +161,9 @@
         <button class="small" disabled={!submodules.length} onclick={() => update(submodules, false)}>Update all</button>
       </div>
       {#if loaded && submodules.length === 0}
-        <div class="entry-empty">
-          <Icon of={SubmoduleIcon} size={28} />
-          <p>No submodules</p>
-          <p class="muted small-text">A submodule is another repository checked out in a folder of this one, pinned to a commit.</p>
+        <EmptyState icon={SubmoduleIcon} title="No submodules" text="A submodule is another repository checked out in a folder of this one, pinned to a commit.">
           <button class="primary" onclick={add}>Add Submodule…</button>
-        </div>
+        </EmptyState>
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="list entry-list" tabindex="0" role="listbox" aria-label="Submodules" onkeydown={onKeyDown}>
@@ -245,7 +243,7 @@
         </div>
       </div>
     {:else}
-      <p class="empty">Select a submodule</p>
+      <EmptyState icon={SubmoduleIcon} title="Select a submodule" />
     {/if}
   {/snippet}
 </Split>

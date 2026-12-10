@@ -1,41 +1,24 @@
-<script lang="ts" module>
-  import { BranchIcon, DiffIcon, HistoryIcon, LogIcon, RemoteIcon, LfsIcon, StashesIcon, SubmoduleIcon, TagIcon, WorktreeIcon, type IconType } from "../lib/icons";
-  import type { ShortcutId } from "../lib/shortcuts.svelte";
-
-  const TABS = ["Changes", "Branches", "Log", "Reflog", "Stashes", "Tags", "Worktrees", "Remotes", "Submodules", "LFS"] as const;
-  const ICONS: Record<(typeof TABS)[number], IconType> = {
-    Changes: DiffIcon,
-    Branches: BranchIcon,
-    Log: LogIcon,
-    Reflog: HistoryIcon,
-    Stashes: StashesIcon,
-    Tags: TagIcon,
-    Worktrees: WorktreeIcon,
-    Remotes: RemoteIcon,
-    Submodules: SubmoduleIcon,
-    LFS: LfsIcon,
-  };
-  export type Tab = (typeof TABS)[number];
-  // "branches" is taken by the branch popup.
-  const shortcutOf = (t: Tab): ShortcutId => (t === "Branches" ? "branchesView" : (t.toLowerCase() as Lowercase<Exclude<Tab, "Branches">>));
-</script>
-
 <script lang="ts">
+  import { untrack } from "svelte";
   import Console from "../components/Console.svelte";
   import Icon from "../components/Icon.svelte";
   import OperationBanner from "../components/OperationBanner.svelte";
   import Split from "../components/Split.svelte";
   import Toolbar from "../components/Toolbar.svelte";
-  import { ConsoleIcon } from "../lib/icons";
+  import { BranchIcon, ConsoleIcon, GearIcon } from "../lib/icons";
   import { api } from "../lib/api";
+  import { app } from "../lib/app.svelte";
   import { useFlows } from "../lib/flows";
   import { usePalette } from "../lib/palette.svelte";
   import { provideRepo, useRepo, type RepoState } from "../lib/repo.svelte";
   import { shortcuts, useShortcut } from "../lib/shortcuts.svelte";
+  import { stored } from "../lib/stored.svelte";
+  import { shortcutOf, VIEW_ICONS, VIEWS, type View } from "../lib/views";
   import BranchesView from "./BranchesView.svelte";
   import ChangesView from "./ChangesView.svelte";
   import LfsView from "./LfsView.svelte";
   import LogView from "./LogView.svelte";
+  import ProjectSettingsView from "./ProjectSettingsView.svelte";
   import RemotesView from "./RemotesView.svelte";
   import ReflogView from "./ReflogView.svelte";
   import StashView from "./StashView.svelte";
@@ -68,12 +51,36 @@
       run: () => flows.checkout(b.name),
     }));
   });
-  let tab = $state<Tab>("Changes");
+  /** Views turned off in the project settings of this repository. */
+  const hidden = stored<View[]>(`project.hiddenViews:${repo.id}`, []);
+  const views = $derived(VIEWS.filter((v) => !hidden.value.includes(v)));
+  let tab = $state<View | "Project Settings">(untrack(() => views[0] ?? "Project Settings"));
   let showConsole = $state(false);
   let logFocus = $state<string | null>(null);
 
-  for (const t of TABS) useShortcut(shortcutOf(t), () => (tab = t));
+  const showLog = (commit: string) => {
+    logFocus = commit;
+    if (views.includes("Log")) tab = "Log";
+    else app.notify("info", "The Log is turned off in the project settings");
+  };
+
+  // A hidden view has no shortcut and no palette entry.
+  $effect(() => {
+    for (const v of views) repo.commands.set(shortcutOf(v), () => (tab = v));
+    return () => {
+      for (const v of VIEWS) repo.commands.delete(shortcutOf(v));
+    };
+  });
+  $effect(() => {
+    if (tab !== "Project Settings" && !views.includes(tab)) tab = views[0] ?? "Project Settings";
+  });
+  $effect(() => {
+    if (!repo.showProjectSettings) return;
+    tab = "Project Settings";
+    repo.showProjectSettings = false;
+  });
   useShortcut("console", () => (showConsole = !showConsole));
+  useShortcut("projectSettings", () => (tab = "Project Settings"));
 
   const changes = $derived(repo.status.length);
 </script>
@@ -88,66 +95,37 @@
       />
     {/if}
     {#if tab === "Branches"}
-      <BranchesView
-        onShowLog={(commit: string) => {
-          logFocus = commit;
-          tab = "Log";
-        }}
-      />
+      <BranchesView onShowLog={showLog} />
     {/if}
     {#if tab === "Log"}<LogView focus={logFocus} />{/if}
     {#if tab === "Reflog"}
-      <ReflogView
-        onShowLog={(commit: string) => {
-          logFocus = commit;
-          tab = "Log";
-        }}
-      />
+      <ReflogView onShowLog={showLog} />
     {/if}
     {#if tab === "Stashes"}<StashView />{/if}
     {#if tab === "Tags"}
-      <TagsView
-        onShowLog={(commit: string) => {
-          logFocus = commit;
-          tab = "Log";
-        }}
-      />
+      <TagsView onShowLog={showLog} />
     {/if}
     {#if tab === "Worktrees"}
       <WorktreesView
         onOpen={onOpenTab}
         {onSwitch}
-        onShowLog={(commit: string) => {
-          logFocus = commit;
-          tab = "Log";
-        }}
+        onShowLog={showLog}
       />
     {/if}
     {#if tab === "Submodules"}<SubmodulesView onOpen={onOpenTab} />{/if}
     {#if tab === "LFS"}<LfsView />{/if}
-    {#if tab === "Remotes"}
-      <RemotesView
-        onShowLog={(commit: string) => {
-          logFocus = commit;
-          tab = "Log";
-        }}
-      />
-    {/if}
+    {#if tab === "Remotes"}<RemotesView onShowLog={showLog} />{/if}
+    {#if tab === "Project Settings"}<ProjectSettingsView {hidden} />{/if}
   </main>
 {/snippet}
 
 <div class="repo-window">
   <Toolbar />
-  <OperationBanner
-    onShowLog={(commit: string) => {
-      logFocus = commit;
-      tab = "Log";
-    }}
-  />
+  <OperationBanner onShowLog={showLog} />
   <nav class="tabs">
-    {#each TABS as t (t)}
+    {#each views as t (t)}
       <button class={t === tab ? "tab active" : "tab"} title={shortcuts.title(t, shortcutOf(t))} onclick={() => (tab = t)}>
-        <Icon of={ICONS[t]} size={14} />
+        <Icon of={VIEW_ICONS[t]} size={14} />
         {t}
         {#if t === "Changes" && changes > 0}<span class="badge">{changes}</span>{/if}
       </button>
@@ -156,6 +134,14 @@
     <button class={showConsole ? "tab active" : "tab"} title={shortcuts.title("Console", "console")} onclick={() => (showConsole = !showConsole)}>
       <Icon of={ConsoleIcon} size={14} />
       Console
+    </button>
+    <button
+      class={tab === "Project Settings" ? "tab active" : "tab"}
+      title={shortcuts.title("Project Settings", "projectSettings")}
+      onclick={() => (tab = "Project Settings")}
+    >
+      <Icon of={GearIcon} size={14} />
+      Project Settings
     </button>
   </nav>
   {#if showConsole}

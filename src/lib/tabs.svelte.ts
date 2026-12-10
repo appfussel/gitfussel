@@ -74,6 +74,12 @@ class Tabs {
     this.#activated();
   }
 
+  /** Shows the trust question again in every tab of the repository. */
+  untrust(root: string) {
+    for (const tab of this.list) if (tab.repo?.root === root) this.#fill(tab, { ...tab.repo, trusted: false });
+    this.#activated();
+  }
+
   /** A new tab with the start screen. */
   add() {
     const tab = new RepoTab();

@@ -1,6 +1,7 @@
 use super::{utf8, with_repo};
+use base64::Engine;
 use ide_core::CancellationToken;
-use ide_core::IdeResult;
+use ide_core::{IdeError, IdeResult};
 use ide_vcs::{BranchInfo, ChangedFile, Commit, FileStatus, LogDetails, LogQuery, ReflogEntry, Remote, Worktree};
 use std::path::Path;
 use tauri::AppHandle;
@@ -93,6 +94,54 @@ pub async fn file_at(app: AppHandle, id: String, path: String, rev: Option<Strin
 #[specta::specta]
 pub async fn worktree_file(app: AppHandle, id: String, path: String) -> IdeResult<Option<String>> {
     with_repo(&app, &id, move |r| read_text(&r.root().join(&path))).await
+}
+
+/// Images larger than this are not shown in a diff.
+const MAX_IMAGE_BYTES: usize = 32 * 1024 * 1024;
+
+/// A picture file as a data URL: at `rev` (`:0` for the index), or on disk without one.
+/// `None` when the file does not exist there.
+#[tauri::command]
+#[specta::specta]
+pub async fn image_at(app: AppHandle, id: String, path: String, rev: Option<String>) -> IdeResult<Option<String>> {
+    let Some(mime) = image_mime(&path) else {
+        return Err(IdeError::invalid(format!("{path} is not a picture")));
+    };
+    with_repo(&app, &id, move |r| image_data(r, &path, rev.as_deref(), mime)).await
+}
+
+/// A picture of `repo` at `rev`, or on disk without one, as a data URL.
+pub(crate) fn image_data(repo: &ide_vcs::Repo, path: &str, rev: Option<&str>, mime: &str) -> IdeResult<Option<String>> {
+    let full = repo.root().join(path);
+    let bytes = match rev {
+        Some(rev) => repo.file_bytes_at(&full, Some(rev))?,
+        None => match std::fs::read(&full) {
+            Ok(bytes) => Some(bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e.into()),
+        },
+    };
+    let Some(bytes) = bytes else { return Ok(None) };
+    if bytes.len() > MAX_IMAGE_BYTES {
+        return Err(IdeError::invalid("the picture is larger than 32 MB"));
+    }
+    Ok(Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))))
+}
+
+/// The MIME type of a picture the web view can show, by the file's extension.
+pub(crate) fn image_mime(path: &str) -> Option<&'static str> {
+    let ext = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "svg" => "image/svg+xml",
+        _ => return None,
+    })
 }
 
 pub(crate) fn read_text(path: &Path) -> IdeResult<Option<String>> {

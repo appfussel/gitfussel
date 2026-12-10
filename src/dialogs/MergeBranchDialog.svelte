@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Modal from "../components/Modal.svelte";
   import { api, formatTime, type Branch } from "../lib/api";
@@ -80,7 +81,7 @@
           <span class="entry-time">{b.lastCommitMs ? formatTime(b.lastCommitMs) : ""}</span>
         </li>
       {:else}
-        <p class="empty">No branch matches</p>
+        <EmptyState icon={SearchIcon} title="No branch matches" />
       {/each}
     </ul>
   </div>

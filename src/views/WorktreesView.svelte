@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
   import { api, baseName, formatTime, logQuery, shortId, type Commit, type Worktree } from "../lib/api";
@@ -127,12 +128,9 @@
         <button class="icon" title="Remove… (Delete)" disabled={!current || current.main} onclick={() => current && remove(current)}><Icon of={TrashIcon} /></button>
       </div>
       {#if worktrees.length <= 1}
-        <div class="entry-empty">
-          <Icon of={WorktreeIcon} size={28} />
-          <p>No other worktrees</p>
-          <p class="muted small-text">A worktree checks out another branch in its own folder, next to this one.</p>
+        <EmptyState icon={WorktreeIcon} title="No other worktrees" text="A worktree checks out another branch in its own folder, next to this one.">
           <button class="primary" onclick={add}>New Worktree…</button>
-        </div>
+        </EmptyState>
       {/if}
       {#if worktrees.length > 0}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -176,8 +174,8 @@
     {@const commit = current ? commits[current.path] : null}
     {#if commit}
       {#key commit.id}<CommitDetails {commit} />{/key}
-    {:else}
-      <p class="empty">{current ? "" : "Select a worktree"}</p>
+    {:else if !current}
+      <EmptyState icon={WorktreeIcon} title="Select a worktree" />
     {/if}
   {/snippet}
 </Split>

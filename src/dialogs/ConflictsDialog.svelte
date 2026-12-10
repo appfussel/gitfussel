@@ -132,6 +132,15 @@
                   <FileIcon path={f} />
                   <span class="file-name kind-conflicted">{baseName(f)}</span>
                   <span class="file-dir">{dirName(f)}</span>
+                  {#if repo.conflictMarkers[f] != null}
+                    {@const open = repo.conflictMarkers[f] ?? 0}
+                    <span class="spacer"></span>
+                    {#if open > 0}
+                      <span class="row-chip conflict">{open} conflict{open === 1 ? "" : "s"}</span>
+                    {:else}
+                      <span class="row-chip done" title="No conflict markers left: stage the file to mark it resolved">no markers left</span>
+                    {/if}
+                  {/if}
                 </span>
               </td>
               <td>{change(versions[f], "ours")}</td>

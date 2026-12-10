@@ -7,6 +7,8 @@ import {
   ArrowUp,
   ArrowUpDown,
   ArrowUpRight,
+  BookOpen,
+  Broom,
   Check,
   Cherry,
   ChevronDown as LucideChevronDown,
@@ -15,6 +17,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Cloud,
+  Columns2,
   Combine,
   Copy,
   Eye,
@@ -54,6 +57,8 @@ import {
   PackageOpen,
   PackagePlus,
   Palette,
+  PanelLeftRightDashed,
+  PanelsTopLeft,
   Pencil,
   Plus,
   RefreshCw,
@@ -65,11 +70,14 @@ import {
   SquareTerminal,
   Star,
   Tag,
+  TextAlignJustify,
   Trash2,
   TriangleAlert,
   Undo,
   Undo2,
+  UserRound,
   WandSparkles,
+  Wrench,
   X,
   type LucideIcon,
 } from "@lucide/svelte";
@@ -126,6 +134,14 @@ export const OpenEditorIcon = FilePen;
 export const RevealIcon = FolderSearch;
 export const CheckIcon = Check;
 export const GearIcon = Settings;
+export const TabsIcon = PanelsTopLeft;
+export const UserIcon = UserRound;
+export const MaintenanceIcon = Wrench;
+export const CleanUpIcon = Broom;
+export const SplitViewIcon = Columns2;
+export const UnifiedViewIcon = TextAlignJustify;
+export const SliderViewIcon = PanelLeftRightDashed;
+export const PreviewIcon = BookOpen;
 export const TrashIcon = Trash2;
 export const FetchIcon = ArrowDownToLine;
 /** Arrow down-left: pull, update a branch from its upstream. */

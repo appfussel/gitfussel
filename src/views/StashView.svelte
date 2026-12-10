@@ -1,5 +1,6 @@
 <script lang="ts">
   import FileDiff, { changedFilesNav } from "../components/FileDiff.svelte";
+  import EmptyState from "../components/EmptyState.svelte";
   import FileIcon from "../components/FileIcon.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
@@ -139,11 +140,7 @@
         </label>
       </div>
       {#if stashes.length === 0}
-        <div class="entry-empty">
-          <Icon of={StashIcon} size={28} />
-          <p>No stashes</p>
-          <p class="muted small-text">Stash local changes from the toolbar or from a file's menu in Changes.</p>
-        </div>
+        <EmptyState icon={StashIcon} title="No stashes" text="Stash local changes from the toolbar or from a file's menu in Changes." />
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="list entry-list" tabindex="0" role="listbox" aria-label="Stashes" onkeydown={onKeyDown}>
@@ -208,12 +205,12 @@
               nav={changedFilesNav("Changes", files, file, (f: ChangedFile) => (file = f))}
             />
           {:else}
-            <p class="empty">Select a file</p>
+            <EmptyState title="Select a file" />
           {/if}
         {/snippet}
       </Split>
     {:else}
-      <p class="empty">Select a stash</p>
+      <EmptyState icon={StashIcon} title="Select a stash" />
     {/if}
   {/snippet}
 </Split>

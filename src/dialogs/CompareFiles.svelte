@@ -1,7 +1,9 @@
 <script lang="ts">
   import FileDiff, { changedFilesNav } from "../components/FileDiff.svelte";
+  import EmptyState from "../components/EmptyState.svelte";
   import FileIcon from "../components/FileIcon.svelte";
   import Split from "../components/Split.svelte";
+  import { CheckIcon } from "../lib/icons";
   import { baseName, dirName, type ChangedFile } from "../lib/api";
 
   let { files, from, to }: { files: ChangedFile[] | null; from: string; to: string } = $props();
@@ -13,9 +15,9 @@
 </script>
 
 {#if !files}
-  <p class="empty">Loading…</p>
+  <EmptyState title="Loading…" />
 {:else if files.length === 0}
-  <p class="empty">No differences</p>
+  <EmptyState icon={CheckIcon} title="No differences" />
 {:else}
   <Split id="compare.files" dir="row" initial={320} min={200}>
     {#snippet first()}
@@ -43,7 +45,7 @@
           nav={changedFilesNav("Files", files, file, (f) => (file = f))}
         />
       {:else}
-        <p class="empty">Select a file</p>
+        <EmptyState title="Select a file" />
       {/if}
     {/snippet}
   </Split>

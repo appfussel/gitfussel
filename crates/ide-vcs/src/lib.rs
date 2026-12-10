@@ -1114,7 +1114,9 @@ mod submodules;
 pub use index_writes::is_own_index_write;
 pub use bisect::{BisectMark, BisectState};
 pub use lfs::{LfsFile, LfsOverview, LfsStatus};
-pub use submodules::{Submodule, SubmoduleRollbackSource};
+mod project;
+pub use project::{ConfigScope, ObjectStats};
+pub use submodules::{Submodule, SubmoduleChange, SubmoduleRollbackSource, UnpushedPointer};
 mod text_encoding;
 mod write;
 

@@ -9,6 +9,8 @@
 </script>
 
 <script lang="ts">
+  import Dropdown from "../components/Dropdown.svelte";
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
   import { api, formatTime, logQuery, type Branch, type Commit, type Remote } from "../lib/api";
@@ -17,10 +19,11 @@
   import { contextMenu, unless } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
-  import { BranchIcon, ChevronDown, CopyIcon, LogIcon, NewBranchIcon, RefreshIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
+  import { BranchIcon, ChevronDown, CleanUpIcon, RemoteIcon, CopyIcon, LogIcon, NewBranchIcon, RefreshIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
   import { Picks } from "../lib/picks.svelte";
   import { useRepo } from "../lib/repo.svelte";
   import { stored } from "../lib/stored.svelte";
+  import CleanUpBranchesDialog, { type CleanUpCandidate } from "../dialogs/CleanUpBranchesDialog.svelte";
   import CommitDetails from "./log/CommitDetails.svelte";
 
   let { onShowLog }: { onShowLog: (commit: string) => void } = $props();
@@ -36,6 +39,8 @@
   let remotes = $state<Remote[]>([]);
   /** Local branches whose upstream is configured but no longer exists on the remote. */
   let gone = $state<Set<string>>(new Set());
+  /** Local branches that never had a commit of their own: created, maybe reset, nothing more. */
+  let fresh = $state<Set<string>>(new Set());
   /** Tip commit of each row, for its author and message. */
   let tips = $state<Record<string, Commit | null>>({});
   /** Commits ahead of and behind the compared branch, per row. */
@@ -81,9 +86,10 @@
   /** The branch the others are compared with: chosen, else the first protected one, else main or master. */
   const base = $derived.by(() => {
     const names = new Set(rows.filter((r) => r.local).map((r) => r.name));
-    const wanted = [compare.value, ...(app.settings.protectedBranches ?? []), "main", "master"];
+    const wanted = [compare.value, ...app.protectedIn(repo.repo.root), "main", "master"];
     return wanted.find((n) => n && names.has(n)) ?? repo.info?.head ?? null;
   });
+  const localNames = $derived(rows.filter((r) => r.local).map((r) => r.name));
 
   let loading = 0;
   $effect(() => {
@@ -95,6 +101,7 @@
     const found: Record<string, Commit | null> = {};
     const numbers: Record<string, Counts> = {};
     const missing = new Set<string>();
+    const unworked = new Set<string>();
     const count = async (range: string) => (await api.log(id, logQuery({ range, limit: COUNT_LIMIT })).catch(() => [])).length;
     await Promise.all(
       list.map(async (row) => {
@@ -108,28 +115,45 @@
         found[row.name] = log[0] ?? null;
         numbers[row.name] = { ahead, behind };
         if (merge) missing.add(row.name);
+        if (row.local && against && row.name !== against && ahead === 0 && (await neverWorkedOn(row.name))) unworked.add(row.name);
       }),
     );
     if (token !== loading) return;
     tips = found;
     counts = numbers;
     gone = missing;
+    fresh = unworked;
+  }
+
+  /**
+   * Whether the branch's reflog only shows it being created or moved, so "nothing ahead" means it
+   * never had commits, not that they were merged. A branch made from a remote one counts as worked on.
+   */
+  async function neverWorkedOn(name: string): Promise<boolean> {
+    const entries = await api.reflog(id, `refs/heads/${name}`, 50).catch(() => []);
+    if (!entries.length) return false;
+    const fromRemote = (message: string) => {
+      const from = message.replace(/^Created from /, "");
+      return from.startsWith("refs/remotes/") || remotes.some((r) => from.startsWith(`${r.name}/`));
+    };
+    return entries.every((e) => (e.action.toLowerCase() === "branch" && !fromRemote(e.message)) || e.action === "reset");
   }
 
   const statuses = (row: Row): Status[] => {
     const out: Status[] = [];
-    if (base && row.name !== base && counts[row.name]?.ahead === 0) out.push("merged");
+    if (base && row.name !== base && counts[row.name]?.ahead === 0 && !fresh.has(row.name)) out.push("merged");
     if (gone.has(row.name)) out.push("gone");
     const last = lastCommit(row);
     if (last && Date.now() - last > STALE_DAYS * 86_400_000) out.push("stale");
     return out;
   };
 
-  const STATUS_TITLE: Record<Status, string> = {
-    merged: "Every commit is in the compared branch",
+  const STATUS_TITLE = $derived<Record<Status, string>>({
+    merged: `Every commit of this branch is already in ${base}`,
     gone: "Its upstream was deleted on the remote",
     stale: `No commit for more than ${STALE_DAYS} days`,
-  };
+  });
+  const statusText = (s: Status) => (s === "merged" ? `merged into ${base}` : s);
 
   /** Chip keys: `\0local`, a remote name, or `\0` and a status. */
   const LOCAL = "\0local";
@@ -145,7 +169,7 @@
   const filterChips = $derived<[string, string, string][]>([
     [LOCAL, "local", "local"],
     ...remotes.map((r): [string, string, string] => [r.name, r.name, ""]),
-    ...(["merged", "gone", "stale"] as const).map((s): [string, string, string] => [`\0${s}`, s, s]),
+    ...(["merged", "gone", "stale"] as const).map((s): [string, string, string] => [`\0${s}`, statusText(s), s]),
   ]);
 
   /** The Base section, in this order, when they exist. */
@@ -166,15 +190,23 @@
   const toggleSection = (key: string) =>
     (collapsed.value = collapsed.value.includes(key) ? collapsed.value.filter((k) => k !== key) : [...collapsed.value, key]);
 
-  /** Favourites, then main and develop, then one section per folder (`feature/…`), then the rest. */
+  const filtering = $derived(!!filter || Object.keys(chips).length > 0);
+  const matches = (r: Row) =>
+    r.name.toLowerCase().includes(filter.toLowerCase()) && Object.entries(chips).every(([key, want]) => hasChip(r, key) === (want === "has"));
+
+  /**
+   * Favourites, then main and develop, then one section per folder (`feature/…`), then the rest.
+   * Sections come from all branches, so the filter only empties them; `total` counts the unfiltered ones.
+   */
   const sections = $derived.by(() => {
     const groups = new Map<string, Row[]>();
+    const totals = new Map<string, number>();
     for (const r of rows) {
-      if (!r.name.toLowerCase().includes(filter.toLowerCase())) continue;
-      if (!Object.entries(chips).every(([key, want]) => hasChip(r, key) === (want === "has"))) continue;
       const slash = r.name.indexOf("/");
       const key = BASE.includes(r.name) ? BASE_KEY : isFavorite(r) ? FAVORITES : slash > 0 ? r.name.slice(0, slash) : OTHER;
-      groups.set(key, [...(groups.get(key) ?? []), r]);
+      totals.set(key, (totals.get(key) ?? 0) + 1);
+      if (!groups.has(key)) groups.set(key, []);
+      if (matches(r)) groups.get(key)!.push(r);
     }
     const folders = [...groups.keys()].filter((k) => !k.startsWith("\0")).sort((a, b) => a.localeCompare(b));
     const newest = (a: Row, b: Row) => Number(!!b.local?.current) - Number(!!a.local?.current) || lastCommit(b) - lastCommit(a) || a.name.localeCompare(b.name);
@@ -182,6 +214,7 @@
       .filter((key) => groups.has(key))
       .map((key) => ({
         key,
+        total: totals.get(key) ?? 0,
         title: key === FAVORITES ? "Favourites" : key === BASE_KEY ? "Base" : key === OTHER ? "Other" : key,
         // Inside a folder the name goes without it.
         folder: key.startsWith("\0") ? "" : `${key}/`,
@@ -287,6 +320,94 @@
     });
   };
 
+  /** Local branches that may go: with a status, not checked out, not compared with and not protected. */
+  const cleanable = $derived<CleanUpCandidate[]>(
+    rows
+      .filter((r) => r.local && !r.local.current && r.name !== base && !flows.isProtected(r.name))
+      .map((r) => ({ name: r.name, statuses: statuses(r), lastCommitMs: lastCommit(r) }))
+      .filter((c) => c.statuses.length > 0),
+  );
+
+  const cleanUp = async () => {
+    if (!base) return;
+    const names = await dialogs.show(CleanUpBranchesDialog, (close: (names: string[] | null) => void) => ({
+      candidates: cleanable,
+      base: base!,
+      staleDays: STALE_DAYS,
+      onClose: close,
+    }));
+    if (!names?.length) return;
+    const what = names.length === 1 ? `branch ${names[0]}` : `${names.length} branches`;
+    const deleted = await run(`Delete ${what}`, async () => {
+      const done = [];
+      for (const name of names) done.push(await api.deleteBranch(id, name));
+      return done;
+    });
+    picks.clear();
+    refresh();
+    if (!deleted?.length) return;
+    notify("info", `Deleted ${what}`, {
+      label: "Restore",
+      run: async () => {
+        await run(`Restore ${what}`, async () => {
+          for (const d of deleted) await api.restoreBranch(id, d);
+        });
+        refresh();
+      },
+    });
+  };
+
+  /** Remote branches that may go: merged into the compared branch on their remote, or stale. */
+  const remoteCleanUp = async () => {
+    if (!base) return;
+    const against = base;
+    const names = new Set(branches.map((b) => b.name));
+    const targetOf = (remote: string) => (names.has(`${remote}/${against}`) ? `${remote}/${against}` : against);
+    const list = rows
+      .filter((r) => r.name !== against && r.name !== "HEAD")
+      .flatMap((r) => Object.entries(r.onRemotes))
+      .filter(([, b]) => !flows.isProtected(b.name) && b.name !== repo.info?.upstream);
+    const candidates = await run("Check remote branches", () =>
+      Promise.all(
+        list.map(async ([remote, b]): Promise<CleanUpCandidate> => {
+          const ahead = (await api.log(id, logQuery({ range: `${targetOf(remote)}..${b.name}`, limit: 1 })).catch(() => [null])).length;
+          const last = b.lastCommitMs ?? 0;
+          const statuses: CleanUpCandidate["statuses"] = [];
+          if (ahead === 0) statuses.push("merged");
+          if (last && Date.now() - last > STALE_DAYS * 86_400_000) statuses.push("stale");
+          return { name: b.name, statuses, lastCommitMs: last };
+        }),
+      ),
+    );
+    const found = (candidates ?? []).filter((c) => c.statuses.length);
+    if (!found.length) {
+      if (candidates) notify("info", "No merged or stale branches on the remotes");
+      return;
+    }
+    const targets = [...new Set(list.map(([remote]) => targetOf(remote)))];
+    const chosen = await dialogs.show(CleanUpBranchesDialog, (close: (names: string[] | null) => void) => ({
+      candidates: found,
+      base: targets.length === 1 ? targets[0] : `${against} on each remote`,
+      staleDays: STALE_DAYS,
+      remote: true,
+      onClose: close,
+    }));
+    if (!chosen?.length) return;
+    const what = chosen.length === 1 ? `branch ${chosen[0]}` : `${chosen.length} branches`;
+    const done = await run(`Delete ${what} on the remote`, async () => {
+      for (const name of chosen) await api.deleteRemoteBranch(id, name);
+      return true;
+    });
+    refresh();
+    if (done) notify("success", `Deleted ${what} on the remote`);
+  };
+
+  const cleanUpMenu = (e: MouseEvent) =>
+    contextMenu.open(e, [
+      { label: "Local Branches…", icon: BranchIcon, disabled: !cleanable.length && "No merged, gone or stale branches", run: cleanUp },
+      { label: "Remote Branches…", icon: RemoteIcon, disabled: !remotes.length && "No remotes", run: remoteCleanUp },
+    ]);
+
   const select = (step: number) => {
     const next = visible[Math.min(visible.length - 1, Math.max(0, visible.indexOf(selected ?? "") + step))];
     if (next) {
@@ -343,13 +464,14 @@
         <button class="icon" title={cannotDelete(picked) ? `Delete\n${cannotDelete(picked)}` : "Delete… (Delete)"} disabled={!picked.length || !!cannotDelete(picked)} onclick={() => remove(picked)}>
           <Icon of={TrashIcon} />
         </button>
+        <button class="icon" title="Clean up branches…" disabled={!cleanable.length && !remotes.length} onclick={cleanUpMenu}>
+          <Icon of={CleanUpIcon} />
+        </button>
         <span class="spacer"></span>
-        <label class="branches-compare" title="Merged, ahead and behind are counted against this branch">
+        <div class="branches-compare" title="Merged, ahead and behind are counted against this branch">
           Compare with
-          <select value={base ?? ""} onchange={(e) => (compare.value = e.currentTarget.value)}>
-            {#each rows.filter((r) => r.local) as r (r.name)}<option value={r.name}>{r.name}</option>{/each}
-          </select>
-        </label>
+          <Dropdown value={base ?? ""} options={localNames} onChange={(name) => (compare.value = name)} label="Compare with" />
+        </div>
       </div>
       <label class="log-branches-search">
         <Icon of={SearchIcon} />
@@ -369,12 +491,7 @@
         {/if}
       </div>
       {#if rows.length === 0}
-        <div class="entry-empty">
-          <Icon of={BranchIcon} size={28} />
-          <p>No branches</p>
-        </div>
-      {:else if visible.length === 0}
-        <p class="empty">{filter ? `No branch matches “${filter}”` : "No branch matches the filter"}</p>
+        <EmptyState icon={BranchIcon} title="No branches" />
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="list entry-list" tabindex="0" role="listbox" aria-label="Branches" onkeydown={onKeyDown}>
@@ -384,7 +501,7 @@
               <button class:closed onclick={() => toggleSection(section.key)}>
                 <Icon of={ChevronDown} size={14} />
                 {section.title}
-                <span class="branch-section-count">{section.names.length}</span>
+                <span class="branch-section-count">{filtering ? `${section.names.length} / ${section.total}` : section.total}</span>
               </button>
             </li>
           {#each closed ? [] : section.names as name (name)}
@@ -417,7 +534,7 @@
               <span class="ref-where">
                 {#if row.local}<span class="ref-chip local">local</span>{/if}
                 {#each Object.keys(row.onRemotes) as remote (remote)}<span class="ref-chip">{remote}</span>{/each}
-                {#each statuses(row) as s (s)}<span class="ref-chip {s}" title={STATUS_TITLE[s]}>{s}</span>{/each}
+                {#each statuses(row) as s (s)}<span class="ref-chip {s}" title={STATUS_TITLE[s]}>{statusText(s)}</span>{/each}
                 <span class="branch-counts">
                   {#if row.local && (row.local.ahead || row.local.behind)}
                     <span title="Ahead of and behind {row.local.upstream}">↑{row.local.ahead} ↓{row.local.behind}</span>
@@ -437,7 +554,7 @@
   {#snippet second()}
     {@const row = selected ? byName.get(selected) : null}
     {#if !row}
-      <p class="empty">Select a branch</p>
+      <EmptyState icon={BranchIcon} title="Select a branch" />
     {:else}
       {@const tip = tips[row.name]}
       {@const n = counts[row.name]}
@@ -453,7 +570,7 @@
                   {#if row.local?.current}<span class="ref-chip current">current</span>{/if}
                   {#if row.local}<span class="ref-chip local">local</span>{/if}
                   {#each Object.keys(row.onRemotes) as remote (remote)}<span class="ref-chip">{remote}</span>{/each}
-                  {#each statuses(row) as s (s)}<span class="ref-chip {s}" title={STATUS_TITLE[s]}>{s}</span>{/each}
+                  {#each statuses(row) as s (s)}<span class="ref-chip {s}" title={STATUS_TITLE[s]}>{statusText(s)}</span>{/each}
                 </div>
               </div>
               <div class="branch-head-actions">
@@ -536,7 +653,7 @@
           {#if shownCommit}
             {#key shownCommit.id}<CommitDetails commit={shownCommit} />{/key}
           {:else}
-            <p class="empty">No commit</p>
+            <EmptyState title="No commit" />
           {/if}
         {/snippet}
       </Split>

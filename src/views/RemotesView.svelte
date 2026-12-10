@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
   import Split from "../components/Split.svelte";
   import { api, formatTime, type Branch, type Remote } from "../lib/api";
@@ -129,12 +130,9 @@
         <button class="icon" title="Remove… (Delete)" disabled={!current} onclick={() => current && remove(current)}><Icon of={TrashIcon} /></button>
       </div>
       {#if remotes.length === 0}
-        <div class="entry-empty">
-          <Icon of={RemoteIcon} size={28} />
-          <p>No remotes</p>
-          <p class="muted small-text">Add one to fetch from and push to another repository.</p>
+        <EmptyState icon={RemoteIcon} title="No remotes" text="Add one to fetch from and push to another repository.">
           <button class="primary" onclick={add}>Add Remote…</button>
-        </div>
+        </EmptyState>
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <ul class="list entry-list" tabindex="0" role="listbox" aria-label="Remotes" onkeydown={onKeyDown}>
@@ -179,7 +177,7 @@
         </dl>
         <h3 class="remote-section">Branches <span class="muted">{shown.length}</span></h3>
         {#if shown.length === 0}
-          <p class="empty">Nothing fetched from {current.name} yet</p>
+          <EmptyState icon={FetchIcon} title="Nothing fetched from {current.name} yet" />
         {:else}
           <ul class="list entry-list">
             {#each shown as b (b.name)}
@@ -207,7 +205,7 @@
         {/if}
       </section>
     {:else}
-      <p class="empty">Select a remote</p>
+      <EmptyState icon={RemoteIcon} title="Select a remote" />
     {/if}
   {/snippet}
 </Split>

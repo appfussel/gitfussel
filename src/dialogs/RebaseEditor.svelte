@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import Dropdown from "../components/Dropdown.svelte";
   import Modal from "../components/Modal.svelte";
   import { api, logQuery } from "../lib/api";
   import { useFlows } from "../lib/flows";
@@ -63,11 +64,7 @@
       {#each rows as r, i (r.commit)}
         <tr class={r.action === "drop" ? "dropped" : undefined}>
           <td>
-            <select value={r.action} onchange={(e) => update(i, { action: e.currentTarget.value as RebaseAction })}>
-              {#each ACTIONS as a (a)}
-                <option>{a}</option>
-              {/each}
-            </select>
+            <Dropdown value={r.action} options={ACTIONS} onChange={(action) => update(i, { action })} label="Action for {r.shortId}" />
           </td>
           <td>
             <code>{r.shortId}</code>
