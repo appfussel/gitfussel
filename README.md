@@ -1,4 +1,5 @@
 ![gitfussel](docs/banner.png)
+![screenshot](docs/screenshot.png)
 
 ## Download
 
