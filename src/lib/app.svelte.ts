@@ -75,14 +75,25 @@ class AppState {
     this.settings = s;
   };
 
+  /** Changes the settings as the backend has them now; it changes some itself (trust, recent repositories). */
+  updateSettings = async (change: (s: Settings) => Settings) => this.saveSettings(change(await api.getSettings()));
+
+  /** Branches protected in the repository at `root`: the global ones it does not lift, and its own. */
+  protectedIn = (root: string): string[] => {
+    const own = this.settings.projectProtection?.[root];
+    const lifted = own?.lifted ?? [];
+    return [...(this.settings.protectedBranches ?? []).filter((b) => !lifted.includes(b)), ...(own?.added ?? [])];
+  };
+
   /** The look of the repository at `root`, if it has one. */
   styleOf = (root: string): RepoStyle | undefined => this.settings.repoStyles?.[root];
 
-  setStyle = (root: string, style: RepoStyle) => {
-    const { [root]: _, ...rest } = this.settings.repoStyles ?? {};
-    const empty = !style.image && !style.background && !style.color;
-    return this.saveSettings({ ...this.settings, repoStyles: empty ? rest : { ...rest, [root]: style } });
-  };
+  setStyle = (root: string, style: RepoStyle) =>
+    this.updateSettings((s) => {
+      const { [root]: _, ...rest } = s.repoStyles ?? {};
+      const empty = !style.image && !style.background && !style.color;
+      return { ...s, repoStyles: empty ? rest : { ...rest, [root]: style } };
+    });
 }
 
 export const app = new AppState();

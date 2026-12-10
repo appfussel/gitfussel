@@ -15,6 +15,8 @@ pub struct Settings {
     pub fetch_interval_minutes: u32,
     /// Branches that must not be force-pushed or have their history rewritten.
     pub protected_branches: Vec<String>,
+    /// How single repositories change the protected branches, by their root.
+    pub project_protection: BTreeMap<String, ProjectProtection>,
     pub recent_repos: Vec<String>,
     pub trusted_repos: Vec<String>,
     pub commit_messages: Vec<String>,
@@ -24,6 +26,16 @@ pub struct Settings {
     pub my_identities: Vec<String>,
     /// Command that opens files, e.g. `code` or `idea`; empty opens them with the system's default app.
     pub editor: String,
+}
+
+/// A repository's changes to the global protected branches.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProjectProtection {
+    /// Protected in this repository only.
+    pub added: Vec<String>,
+    /// Globally protected branches that are not protected in this repository.
+    pub lifted: Vec<String>,
 }
 
 /// A repository's own look; an empty field keeps the default.
@@ -44,6 +56,7 @@ impl Default for Settings {
             git_path: String::new(),
             fetch_interval_minutes: 10,
             protected_branches: vec!["main".into(), "master".into()],
+            project_protection: BTreeMap::new(),
             recent_repos: Vec::new(),
             trusted_repos: Vec::new(),
             commit_messages: Vec::new(),

@@ -223,7 +223,7 @@ export function useFlows() {
   };
 
   const isProtected = (branch: string | null | undefined) =>
-    !!branch && (app.settings.protectedBranches ?? []).includes(branch.replace(/^[^/]+\//, ""));
+    !!branch && app.protectedIn(repo.repo.root).includes(branch.replace(/^[^/]+\//, ""));
 
   return {
     checkout,

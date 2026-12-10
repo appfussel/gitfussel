@@ -89,3 +89,75 @@ fn lists_and_updates_submodules() {
     cloned.update_submodules(&["modules/library".into()], false, &cancel, &|_| {}).unwrap();
     assert_eq!(cloned.submodules().unwrap()[0].current.as_deref(), Some(first.as_str()));
 }
+
+#[test]
+fn describes_a_submodule_change() {
+    unsafe { std::env::set_var("GIT_CONFIG_PARAMETERS", "'protocol.file.allow=always'") };
+    let tmp = tempfile::tempdir().unwrap();
+    let root = dunce::canonicalize(tmp.path()).unwrap();
+    let library = root.join("library");
+    init(&library);
+    let first = commit(&library, "lib.txt", "one\n");
+    let second = commit(&library, "lib.txt", "two\n");
+    let app = root.join("app");
+    init(&app);
+    commit(&app, "app.txt", "app\n");
+    git(&app, &["submodule", "add", "-q", library.to_str().unwrap(), "lib"]);
+    git(&app, &["commit", "-qm", "add lib"]);
+    let repo = open(&app);
+
+    let change = repo.submodule_change("lib").unwrap();
+    assert_eq!(change.head.as_deref(), Some(second.as_str()));
+    assert!(change.added.is_empty() && change.removed.is_empty() && change.files.is_empty());
+
+    // One commit back, with an edit inside.
+    let checkout = app.join("lib");
+    git(&checkout, &["checkout", "-q", &first]);
+    std::fs::write(checkout.join("lib.txt"), "edited\n").unwrap();
+    let change = repo.submodule_change("lib").unwrap();
+    assert_eq!(change.current.as_deref(), Some(first.as_str()));
+    assert!(change.added.is_empty());
+    assert_eq!(change.removed.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), [second.as_str()]);
+    assert_eq!(change.files.iter().map(|f| f.rel_path.as_str()).collect::<Vec<_>>(), ["lib.txt"]);
+
+    // Files inside are read from the submodule's own repository.
+    let child = repo.submodule_repo("lib").unwrap();
+    assert_eq!(child.root(), checkout);
+    assert!(repo.submodule_repo("app.txt").is_err());
+}
+
+#[test]
+fn finds_pointers_missing_on_the_submodule_remote() {
+    unsafe { std::env::set_var("GIT_CONFIG_PARAMETERS", "'protocol.file.allow=always'") };
+    let tmp = tempfile::tempdir().unwrap();
+    let root = dunce::canonicalize(tmp.path()).unwrap();
+    let library = root.join("library");
+    init(&library);
+    commit(&library, "lib.txt", "one\n");
+    let app = root.join("app");
+    init(&app);
+    commit(&app, "app.txt", "app\n");
+    git(&app, &["submodule", "add", "-q", library.to_str().unwrap(), "lib"]);
+    git(&app, &["commit", "-qm", "add lib"]);
+    let published = git(&app, &["rev-parse", "HEAD"]);
+    let repo = open(&app);
+    assert!(repo.unpushed_pointers(None, "HEAD").unwrap().is_empty());
+
+    // A commit made in the checkout only, then recorded.
+    let checkout = app.join("lib");
+    for (key, value) in [("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")] {
+        git(&checkout, &["config", key, value]);
+    }
+    let local = commit(&checkout, "lib.txt", "local\n");
+    git(&app, &["commit", "-qam", "move lib"]);
+    let missing = repo.unpushed_pointers(Some(&published), "HEAD").unwrap();
+    assert_eq!(missing.len(), 1);
+    assert_eq!((missing[0].path.as_str(), missing[0].commit.as_str()), ("lib", local.as_str()));
+    // Unchanged between the two: nothing to warn about.
+    assert!(repo.unpushed_pointers(Some("HEAD"), "HEAD").unwrap().is_empty());
+
+    // Once pushed and fetched, it is on the remote.
+    git(&checkout, &["push", "-q", "origin", "HEAD:refs/heads/side"]);
+    git(&checkout, &["fetch", "-q", "origin"]);
+    assert!(repo.unpushed_pointers(Some(&published), "HEAD").unwrap().is_empty());
+}

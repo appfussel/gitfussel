@@ -52,6 +52,15 @@ pub fn trust_repo(state: State<'_, AppState>, id: String) -> IdeResult<()> {
     Ok(())
 }
 
+/// Takes back the trust: Git stops running in the repository, and it asks again when opened.
+#[tauri::command]
+#[specta::specta]
+pub fn untrust_repo(state: State<'_, AppState>, id: String) -> IdeResult<()> {
+    state.repo(&id)?.set_execution_allowed(false);
+    state.update_settings(|s| s.trusted_repos.retain(|r| r != &id));
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub fn close_repo(state: State<'_, AppState>, id: String) {

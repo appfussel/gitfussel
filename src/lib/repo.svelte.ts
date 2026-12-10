@@ -17,6 +17,8 @@ export class RepoState {
   readonly id: string;
   status = $state<FileStatus[]>([]);
   info = $state<BranchInfo | null>(null);
+  /** Names of the remotes, so actions for several remotes show only when there are several. */
+  remotes = $state<string[]>([]);
   /** The running bisect, loaded while Git is bisecting. */
   bisect = $state.raw<BisectState | null>(null);
   /** Bumped after every change; views reload what they show when it changes. */
@@ -28,6 +30,8 @@ export class RepoState {
   /** A commit the log wants a fixup commit for; the commit box picks it up. */
   fixupFor = $state<Commit | null>(null);
   fetched = $state<FetchState>({ at: null, running: false, error: null });
+  /** Set to show the project settings, e.g. from a window tab's menu. */
+  showProjectSettings = $state(false);
   #loading = false;
 
   constructor(repo: RepoInfo) {
@@ -44,9 +48,11 @@ export class RepoState {
     if (this.#loading) return;
     this.#loading = true;
     try {
-      const [s, i] = await Promise.all([api.status(this.id), api.branchInfo(this.id)]);
+      const [s, i, r] = await Promise.all([api.status(this.id), api.branchInfo(this.id), api.remotes(this.id).catch(() => null)]);
       this.status = s;
       this.info = i;
+      const names = r?.map((x) => x.name) ?? this.remotes;
+      if (names.join("\n") !== this.remotes.join("\n")) this.remotes = names;
       const bisect = i.operation === "bisect" ? await api.bisectState(this.id).catch(() => null) : null;
       if (JSON.stringify(bisect) !== JSON.stringify(this.bisect)) this.bisect = bisect;
     } catch {

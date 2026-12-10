@@ -3,7 +3,7 @@
   import { app } from "../lib/app.svelte";
   import { contextMenu } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
-  import { CloseIcon, CopyIcon, FolderIcon, GearIcon, HomeIcon, PlusIcon, ThemeIcon } from "../lib/icons";
+  import { CloseIcon, CopyIcon, FolderIcon, GearIcon, HomeIcon, PlusIcon } from "../lib/icons";
   import { tabs, type RepoTab } from "../lib/tabs.svelte";
   import Icon from "./Icon.svelte";
   import RepoAvatar from "./RepoAvatar.svelte";
@@ -29,10 +29,15 @@
     contextMenu.open(e, [
       { label: "Change Project…", icon: FolderIcon, run: () => showMenu(tab, el) },
       {
-        label: "Customize Project…",
-        icon: ThemeIcon,
+        label: "Project Settings…",
+        icon: GearIcon,
         disabled: !tab.repo && "No repository",
-        run: () => tab.repo && dialogs.show(RepoStyleDialog, (close) => ({ root: tab.repo!.root, name: tab.repo!.name, onClose: () => close() })),
+        run: () => {
+          if (tab.state) {
+            tabs.select(tab);
+            tab.state.showProjectSettings = true;
+          } else if (tab.repo) dialogs.show(RepoStyleDialog, (close) => ({ root: tab.repo!.root, name: tab.repo!.name, onClose: () => close() }));
+        },
       },
       { label: "New Tab", icon: PlusIcon, run: () => tabs.add() },
       { label: "Copy Path", icon: CopyIcon, disabled: !tab.repo && "No repository", run: () => tab.repo && navigator.clipboard.writeText(tab.repo.root) },

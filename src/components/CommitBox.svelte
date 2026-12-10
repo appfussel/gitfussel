@@ -31,6 +31,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import PushDialog from "../dialogs/PushDialog.svelte";
+  import { usePush } from "../lib/push";
   import { api, logQuery, shortId, type Commit, type PartialCommitFile } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { contextMenu } from "../lib/contextMenu.svelte";
@@ -136,6 +137,7 @@
   /** The message the last amend choice put into the box, replaced when another commit is picked. */
   let filledFrom = "";
   const { isProtected, applyFixups } = useFlows();
+  const { pushToAll } = usePush();
 
   /** Like `git commit --fixup` and `--squash`: the target's subject, a squash also keeps the message from the box. */
   const commitMessage = $derived(
@@ -238,7 +240,8 @@
   );
   const stashBlocked = $derived(app.busy ? `Wait for: ${app.busy}` : !subject.trim() ? "Write a message first" : fileCount === 0 ? "Check the files to stash first" : null);
 
-  const commit = async (push: boolean) => {
+  type After = "nothing" | "push" | "pushAll";
+  const commit = async (after: After) => {
     const into = folds ? target : null;
     const commitId = await run(amend ? "Amend commit" : into ? `${mode} commit` : "Commit", () =>
       api.commit(id, commitMessage, {
@@ -274,18 +277,19 @@
     target = null;
     author = "";
     onCommitted(commitId);
-    if (push) show(PushDialog, (close) => ({ onClose: () => close() }));
+    if (after === "push") show(PushDialog, (close) => ({ onClose: () => close() }));
+    else if (after === "pushAll") pushToAll();
   };
 
   const submitOnCtrlEnter = (e: KeyboardEvent) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canCommit) {
       e.preventDefault();
-      commit(pushAfter.value && !!repo.info?.head);
+      commit(willDo);
     }
   };
 
   /** What the commit button does; picked from its menu and kept for next time. */
-  const pushAfter = stored("commit.push", false);
+  const commitThen = stored<After>("commit.then", "nothing");
   let modeMenu = $state<{ right: number; bottom: number; minWidth: number } | null>(null);
   let split = $state<HTMLDivElement>();
   let menu = $state<HTMLUListElement>();
@@ -312,13 +316,17 @@
     modeMenu = { right: window.innerWidth - rect.right, bottom: window.innerHeight - rect.top + 3, minWidth: rect.width };
   };
 
-  const pickMode = (push: boolean) => {
-    pushAfter.value = push;
+  const pickMode = (after: After) => {
+    commitThen.value = after;
     modeMenu = null;
   };
 
   const verb = $derived(amend ? "Amend" : "Commit");
-  const willPush = $derived(pushAfter.value && !!repo.info?.head);
+  /** What the button does after committing; pushing needs a checked-out branch. */
+  const severalRemotes = $derived(repo.remotes.length > 1);
+  const willDo = $derived<After>(!repo.info?.head ? "nothing" : commitThen.value === "pushAll" && !severalRemotes ? "push" : commitThen.value);
+  const AFTERS: After[] = ["nothing", "push", "pushAll"];
+  const AFTER_LABEL: Record<After, string> = { nothing: "", push: " and Push…", pushAll: " and Push to All Remotes" };
 </script>
 
 <div class="commit-box">
@@ -386,9 +394,9 @@
     </button>
     <span class="spacer"></span>
     <div class="split-button" bind:this={split}>
-      <button class="primary with-icon" disabled={!canCommit} title={commitBlocked ? `${verb} (Ctrl+Enter)\n${commitBlocked}` : `${verb} (Ctrl+Enter)`} onclick={() => commit(willPush)}>
-        <Icon of={willPush ? PushIcon : CommitIcon} />
-        {willPush ? `${verb} and Push…` : verb}
+      <button class="primary with-icon" disabled={!canCommit} title={commitBlocked ? `${verb} (Ctrl+Enter)\n${commitBlocked}` : `${verb} (Ctrl+Enter)`} onclick={() => commit(willDo)}>
+        <Icon of={willDo === "nothing" ? CommitIcon : PushIcon} />
+        {verb}{AFTER_LABEL[willDo]}
       </button>
       <button class="primary split-button-more" title="Choose what the button does" aria-haspopup="menu" aria-expanded={!!modeMenu} onclick={toggleModeMenu}>
         <Icon of={ChevronDown} />
@@ -396,20 +404,21 @@
     </div>
     {#if modeMenu}
       <ul class="dropdown-list split-menu" role="menu" bind:this={menu} style:right="{modeMenu.right}px" style:bottom="{modeMenu.bottom}px" style:min-width="{modeMenu.minWidth}px">
-        <li>
-          <button type="button" role="menuitemradio" aria-checked={!pushAfter.value} onclick={() => pickMode(false)}>
-            <Icon of={CommitIcon} />
-            <span>{verb}</span>
-            {#if !pushAfter.value}<Icon of={CheckIcon} />{/if}
-          </button>
-        </li>
-        <li>
-          <button type="button" role="menuitemradio" aria-checked={pushAfter.value} disabled={!repo.info?.head} onclick={() => pickMode(true)}>
-            <Icon of={PushIcon} />
-            <span>{verb} and Push…</span>
-            {#if pushAfter.value}<Icon of={CheckIcon} />{/if}
-          </button>
-        </li>
+        {#each AFTERS.filter((a) => a !== "pushAll" || severalRemotes) as after (after)}
+          <li>
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={willDo === after}
+              disabled={after !== "nothing" && !repo.info?.head}
+              onclick={() => pickMode(after)}
+            >
+              <Icon of={after === "nothing" ? CommitIcon : PushIcon} />
+              <span>{verb}{AFTER_LABEL[after]}</span>
+              {#if willDo === after}<Icon of={CheckIcon} />{/if}
+            </button>
+          </li>
+        {/each}
       </ul>
     {/if}
   </div>

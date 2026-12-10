@@ -10,6 +10,8 @@ export const commands = {
 	openRepo: (path: string) => __TAURI_INVOKE<RepoInfo>("open_repo", { path }),
 	/**  Allows git to run in the repository and remembers the decision. */
 	trustRepo: (id: string) => __TAURI_INVOKE<null>("trust_repo", { id }),
+	/**  Takes back the trust: Git stops running in the repository, and it asks again when opened. */
+	untrustRepo: (id: string) => __TAURI_INVOKE<null>("untrust_repo", { id }),
 	closeRepo: (id: string) => __TAURI_INVOKE<void>("close_repo", { id }),
 	initRepo: (path: string) => __TAURI_INVOKE<RepoInfo>("init_repo", { path }),
 	cloneRepo: (url: string, dest: string) => __TAURI_INVOKE<RepoInfo>("clone_repo", { url, dest }),
@@ -39,6 +41,11 @@ export const commands = {
 	fileAt: (id: string, path: string, rev: string | null) => __TAURI_INVOKE<string | null>("file_at", { id, path, rev }),
 	/**  Text of a repository-relative file on disk; `None` when it does not exist. */
 	worktreeFile: (id: string, path: string) => __TAURI_INVOKE<string | null>("worktree_file", { id, path }),
+	/**
+	 *  A picture file as a data URL: at `rev` (`:0` for the index), or on disk without one.
+	 *  `None` when the file does not exist there.
+	 */
+	imageAt: (id: string, path: string, rev: string | null) => __TAURI_INVOKE<string | null>("image_at", { id, path, rev }),
 	branches: (id: string) => __TAURI_INVOKE<Branch[]>("branches", { id }),
 	remotes: (id: string) => __TAURI_INVOKE<Remote[]>("remotes", { id }),
 	tags: (id: string) => __TAURI_INVOKE<string[]>("tags", { id }),
@@ -93,6 +100,14 @@ export const commands = {
 	syncSubmodules: (id: string) => __TAURI_INVOKE<null>("sync_submodules", { id }),
 	/**  Clones `url` into `path` and stages it as a submodule. */
 	addSubmodule: (id: string, url: string, path: string, branch: string | null) => __TAURI_INVOKE<null>("add_submodule", { id, url, path, branch }),
+	/**  What changed in the submodule at `path`: its commits since HEAD and the files changed inside. */
+	submoduleChange: (id: string, path: string) => __TAURI_INVOKE<SubmoduleChange_Serialize>("submodule_change", { id, path }),
+	/**  Text of `file` inside the submodule at `submodule`: at `rev`, or on disk without one. */
+	submoduleFile: (id: string, submodule: string, file: string, rev: string | null) => __TAURI_INVOKE<string | null>("submodule_file", { id, submodule, file, rev }),
+	/**  A picture inside the submodule at `submodule` as a data URL, like `image_at`. */
+	submoduleImage: (id: string, submodule: string, file: string, rev: string | null) => __TAURI_INVOKE<string | null>("submodule_image", { id, submodule, file, rev }),
+	/**  Submodule pointers between `from` and `to` whose commits are not on the submodules' remotes. */
+	unpushedPointers: (id: string, from: string | null, to: string) => __TAURI_INVOKE<UnpushedPointer[]>("unpushed_pointers", { id, from, to }),
 	bisectState: (id: string) => __TAURI_INVOKE<{
 	/**  The branch (or commit, when detached) checked out before the bisect started. */
 	original: string | null,
@@ -116,6 +131,15 @@ export const commands = {
 	lfsUntrack: (id: string, patterns: string[]) => __TAURI_INVOKE<null>("lfs_untrack", { id, patterns }),
 	/**  Downloads the LFS content of the checked-out commit in place of the pointer files. */
 	pullLfs: (id: string) => __TAURI_INVOKE<null>("pull_lfs", { id }),
+	/**  Values of `keys` in one config scope, in the same order; `None` where it sets none. */
+	configValuesIn: (id: string, keys: string[], scope: ConfigScope) => __TAURI_INVOKE<(string | null)[]>("config_values_in", { id, keys, scope }),
+	/**  Sets a value in the repository's own config; an empty value removes it. */
+	setLocalConfig: (id: string, key: string, value: string) => __TAURI_INVOKE<null>("set_local_config", { id, key, value }),
+	objectStats: (id: string) => __TAURI_INVOKE<ObjectStats>("object_stats", { id }),
+	gc: (id: string) => __TAURI_INVOKE<null>("gc", { id }),
+	prune: (id: string) => __TAURI_INVOKE<null>("prune", { id }),
+	backgroundMaintenance: (id: string) => __TAURI_INVOKE<boolean>("background_maintenance", { id }),
+	setBackgroundMaintenance: (id: string, on: boolean) => __TAURI_INVOKE<null>("set_background_maintenance", { id, on }),
 	stashPush: (id: string, message: string | null, includeUntracked: boolean, keepIndex: boolean, paths: string[]) => __TAURI_INVOKE<null>("stash_push", { id, message, includeUntracked, keepIndex, paths }),
 	/**  Applies a stash, or pops it with `pop`. */
 	stashApply: (id: string, stash: Stash_Deserialize, pop: boolean, reinstateIndex: boolean) => __TAURI_INVOKE<StashApplyResult>("stash_apply", { id, stash, pop, reinstateIndex }),
@@ -482,6 +506,13 @@ export type Commit_Serialize = {
 	dashed?: boolean[],
 };
 
+/**  Where a config value is read from. */
+export type ConfigScope = 
+/**  The repository's own `.git/config`. */
+"local" | 
+/**  The user's `~/.gitconfig`. */
+"global";
+
 /**  Which version the user accepts, relative to the merge editor's labels. */
 export type ConflictSide = "ours" | "theirs";
 
@@ -784,6 +815,17 @@ export type MergeVersions = {
 	merged: string | null,
 };
 
+/**  Size of the object store, from `git count-objects -v`. */
+export type ObjectStats = {
+	looseObjects: number,
+	looseKib: number,
+	packedObjects: number,
+	packs: number,
+	packKib: number,
+	/**  Files in the object store that are neither objects nor packs. */
+	garbageKib: number,
+};
+
 export type OutgoingCommits = {
 	remote: string,
 	branch: string,
@@ -845,6 +887,14 @@ export type PreparedPartialCommit = {
 	/**  LF version of the selected text before running the language server. */
 	before: string,
 	text: string,
+};
+
+/**  A repository's changes to the global protected branches. */
+export type ProjectProtection = {
+	/**  Protected in this repository only. */
+	added?: string[],
+	/**  Globally protected branches that are not protected in this repository. */
+	lifted?: string[],
 };
 
 /**
@@ -1002,6 +1052,8 @@ export type Settings = {
 	fetchIntervalMinutes?: number,
 	/**  Branches that must not be force-pushed or have their history rewritten. */
 	protectedBranches?: string[],
+	/**  How single repositories change the protected branches, by their root. */
+	projectProtection?: { [key in string]: ProjectProtection },
 	recentRepos?: string[],
 	trustedRepos?: string[],
 	commitMessages?: string[],
@@ -1068,8 +1120,59 @@ export type Submodule = {
 	skipped: boolean,
 };
 
+/**
+ *  A submodule's change in the working tree: the commits its checkout moved by since HEAD,
+ *  and the files changed inside it.
+ */
+export type SubmoduleChange = SubmoduleChange_Serialize | SubmoduleChange_Deserialize;
+
+/**
+ *  A submodule's change in the working tree: the commits its checkout moved by since HEAD,
+ *  and the files changed inside it.
+ */
+export type SubmoduleChange_Deserialize = {
+	path: string,
+	/**  The commit HEAD records; `None` for a submodule added since. */
+	head: string | null,
+	/**  The commit checked out in it; `None` until it is initialized. */
+	current: string | null,
+	/**  Commits the checkout has that HEAD's commit lacks, newest first. */
+	added: Commit_Deserialize[],
+	/**  Commits HEAD's commit has that the checkout lacks, newest first. */
+	removed: Commit_Deserialize[],
+	/**  Files changed inside the checkout, relative to it. */
+	files: FileStatus[],
+};
+
+/**
+ *  A submodule's change in the working tree: the commits its checkout moved by since HEAD,
+ *  and the files changed inside it.
+ */
+export type SubmoduleChange_Serialize = {
+	path: string,
+	/**  The commit HEAD records; `None` for a submodule added since. */
+	head: string | null,
+	/**  The commit checked out in it; `None` until it is initialized. */
+	current: string | null,
+	/**  Commits the checkout has that HEAD's commit lacks, newest first. */
+	added: Commit_Serialize[],
+	/**  Commits HEAD's commit has that the checkout lacks, newest first. */
+	removed: Commit_Serialize[],
+	/**  Files changed inside the checkout, relative to it. */
+	files: FileStatus[],
+};
+
 export type TrackedTip = {
 	tracking: UpstreamTracking,
+	commit: string,
+};
+
+/**
+ *  A submodule pointer a push would publish while the commit it points to is on none of the
+ *  submodule's remote branches yet (as of its last fetch).
+ */
+export type UnpushedPointer = {
+	path: string,
 	commit: string,
 };
 

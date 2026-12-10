@@ -20,7 +20,7 @@
   } = $props();
 
   let open = $state(false);
-  let place = $state({ left: 0, minWidth: 0, bottom: 0 });
+  let place = $state<{ left: number; minWidth: number; top?: number; bottom?: number; maxHeight: number }>({ left: 0, minWidth: 0, maxHeight: 0 });
   let root = $state<HTMLDivElement>();
   const index = $derived(options.indexOf(value));
 
@@ -32,15 +32,15 @@
     return () => window.removeEventListener("mousedown", close);
   });
 
-  // The list is fixed so scrolling parents do not clip it, and always opens upwards.
+  // The list is fixed so scrolling parents do not clip it; it opens to the side with more room.
   const toggle = () => {
     if (!open && root) {
       const rect = root.getBoundingClientRect();
-      place = {
-        left: rect.left,
-        minWidth: rect.width,
-        bottom: window.innerHeight - rect.top + 3,
-      };
+      const below = window.innerHeight - rect.bottom;
+      place =
+        below > rect.top
+          ? { left: rect.left, minWidth: rect.width, top: rect.bottom + 3, maxHeight: below - 12 }
+          : { left: rect.left, minWidth: rect.width, bottom: window.innerHeight - rect.top + 3, maxHeight: rect.top - 12 };
     }
     open = !open;
   };
@@ -85,7 +85,15 @@
     <Icon of={ChevronDown} />
   </button>
   {#if open}
-    <ul class="dropdown-list" role="listbox" style:left="{place.left}px" style:min-width="{place.minWidth}px" style:bottom="{place.bottom}px">
+    <ul
+      class="dropdown-list"
+      role="listbox"
+      style:left="{place.left}px"
+      style:min-width="{place.minWidth}px"
+      style:top={place.top === undefined ? null : `${place.top}px`}
+      style:bottom={place.bottom === undefined ? null : `${place.bottom}px`}
+      style:max-height="{place.maxHeight}px"
+    >
       {#each options as option (option)}
         <li>
           <button type="button" role="option" aria-selected={option === value} class={option === value ? "selected" : undefined} tabindex={-1} onclick={() => pick(option)}>

@@ -8,7 +8,9 @@
     | { kind: "local"; path: string; oldPath: string }
     | { kind: "untracked"; path: string }
     | { kind: "conflict"; path: string }
-    | { kind: "revision"; path: string; oldPath: string; before: string | null; after: string | null };
+    | { kind: "revision"; path: string; oldPath: string; before: string | null; after: string | null }
+    /** A file inside a submodule, against the submodule's HEAD; read only. */
+    | { kind: "submodule"; submodule: string; path: string; oldPath: string; untracked: boolean };
 
   /** Commit selection of a file in the Changes view. */
   export type DiffSelection = {
@@ -47,6 +49,31 @@
     local?: { head: string | null; current: string | null; hunks: LineHunk[] };
   };
 
+  type Images = { before: string | null; after: string | null; left: string; right: string };
+
+  async function loadImages(id: string, s: DiffSource): Promise<Images> {
+    switch (s.kind) {
+      case "local":
+        return { before: await api.imageAt(id, s.oldPath, "HEAD"), after: await api.imageAt(id, s.path, null), left: "HEAD", right: "Working tree" };
+      case "untracked":
+        return { before: null, after: await api.imageAt(id, s.path, null), left: "", right: "Working tree" };
+      case "conflict":
+        return { before: await api.imageAt(id, s.path, "HEAD"), after: await api.imageAt(id, s.path, null), left: "HEAD", right: "Working tree" };
+      case "revision":
+        return {
+          before: s.before ? await api.imageAt(id, s.oldPath, s.before) : null,
+          after: s.after ? await api.imageAt(id, s.path, s.after) : null,
+          left: s.before ? shortId(s.before) : "",
+          right: s.after ? shortId(s.after) : "",
+        };
+      case "submodule": {
+        const before = s.untracked ? null : await api.submoduleImage(id, s.submodule, s.oldPath, "HEAD");
+        const after = await api.submoduleImage(id, s.submodule, s.path, null);
+        return { before, after, left: before === null ? "" : "HEAD", right: after === null ? "Deleted" : "Working tree" };
+      }
+    }
+  }
+
   async function load(id: string, s: DiffSource): Promise<Texts> {
     switch (s.kind) {
       case "local": {
@@ -75,6 +102,16 @@
           left: s.before ? shortId(s.before) : "",
           right: s.after ? shortId(s.after) : "",
         };
+      case "submodule": {
+        const before = s.untracked ? null : await api.submoduleFile(id, s.submodule, s.oldPath, "HEAD");
+        const after = await api.submoduleFile(id, s.submodule, s.path, null);
+        return {
+          original: normalizeEol(before ?? ""),
+          modified: normalizeEol(after ?? ""),
+          left: before === null ? "" : "HEAD",
+          right: after === null ? "Deleted" : "Working tree",
+        };
+      }
     }
   }
 </script>
@@ -83,11 +120,24 @@
   import { tick, untrack } from "svelte";
   import DiffEditor, { type DiffMode, type DiffNavigator } from "./DiffEditor.svelte";
   import FileListPopup from "./FileListPopup.svelte";
+  import ImageDiff, { isImage, type ImageDiffMode } from "./ImageDiff.svelte";
+  import MarkdownPreview, { isMarkdown } from "./MarkdownPreview.svelte";
   import FileIcon from "./FileIcon.svelte";
   import Icon from "./Icon.svelte";
   import MergeDialog from "../dialogs/MergeDialog.svelte";
   import type { DiffControls } from "./diffControls";
-  import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, FoldIcon } from "../lib/icons";
+  import {
+    ArrowDownIcon,
+    ArrowLeftIcon,
+    ArrowRightIcon,
+    ArrowUpIcon,
+    FoldIcon,
+    PreviewIcon,
+    SliderViewIcon,
+    SplitViewIcon,
+    UnifiedViewIcon,
+    type IconType,
+  } from "../lib/icons";
   import { baseName, errorMessage } from "../lib/api";
   import { freshSelection, newTexts, pickAll, pickState, revertHunk, sameHunks, type HunkPick } from "../lib/hunks";
   import { app } from "../lib/app.svelte";
@@ -100,6 +150,14 @@
   const { run, notify } = app;
   let mode = $state<DiffMode>((localStorage.getItem("diffMode") as DiffMode) ?? "split");
   let texts = $state.raw<Texts | null>(null);
+  let images = $state.raw<Images | null>(null);
+  let imageMode = $state<ImageDiffMode>((localStorage.getItem("imageDiffMode") as ImageDiffMode) ?? "slider");
+  const image = $derived(isImage(source.path));
+  const markdown = $derived(isMarkdown(source.path));
+  let preview = $state(localStorage.getItem("markdownPreview") === "true");
+  const previewing = $derived(markdown && preview && !!texts);
+  /** Pictures and the Markdown preview have no changes to step through or lines to fold. */
+  const noEditor = $derived(image || previewing);
   let error = $state<string | null>(null);
   let collapse = $state(localStorage.getItem("diffCollapse") !== "false");
   let position = $state({ index: -1, count: 0 });
@@ -121,6 +179,16 @@
     let alive = true;
     untrack(() => {
       error = null;
+      if (image) {
+        texts = null;
+        position = { index: -1, count: 0 };
+        loadImages(id, source).then(
+          (i) => alive && JSON.stringify(i) !== JSON.stringify(images) && (images = i),
+          (e) => alive && (error = errorMessage(e)),
+        );
+        return;
+      }
+      images = null;
       load(id, source).then(
         // An unchanged file keeps its texts, so the editor is not rebuilt on every refresh.
         (t) => alive && JSON.stringify(t) !== JSON.stringify(texts) && (texts = t),
@@ -170,6 +238,17 @@
   const switchMode = (m: DiffMode) => {
     mode = m;
     localStorage.setItem("diffMode", m);
+    showPreview(false);
+  };
+
+  const showPreview = (on: boolean) => {
+    preview = on;
+    localStorage.setItem("markdownPreview", String(on));
+  };
+
+  const switchImageMode = (m: ImageDiffMode) => {
+    imageMode = m;
+    localStorage.setItem("imageDiffMode", m);
   };
 
   const local = $derived(texts?.local);
@@ -235,18 +314,24 @@
   const resolve = (path: string) => dialogs.show(MergeDialog, (close) => ({ path, onClose: () => close() })).then(repo.refresh);
 </script>
 
+{#snippet modeButton(label: string, icon: IconType, active: boolean, onclick: () => void, disabled = false)}
+  <button class={active ? "active" : ""} title={label} aria-label={label} aria-pressed={active} {disabled} {onclick}><Icon of={icon} /></button>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="file-diff" onkeydown={onKeyDown}>
   <header class="panel-header">
     <div class="diff-nav">
-      <button class="icon" title="Previous change (Shift+F7)" disabled={!(position.index > 0 || hasPreviousFile)} onclick={previousChange}>
-        <Icon of={ArrowUpIcon} />
-      </button>
-      <button class="icon" title="Next change (F7)" disabled={!(position.index < position.count - 1 || hasNextFile)} onclick={nextChange}>
-        <Icon of={ArrowDownIcon} />
-      </button>
+      {#if !noEditor}
+        <button class="icon" title="Previous change (Shift+F7)" disabled={!(position.index > 0 || hasPreviousFile)} onclick={previousChange}>
+          <Icon of={ArrowUpIcon} />
+        </button>
+        <button class="icon" title="Next change (F7)" disabled={!(position.index < position.count - 1 || hasNextFile)} onclick={nextChange}>
+          <Icon of={ArrowDownIcon} />
+        </button>
+      {/if}
       {#if nav}
-        <span class="diff-nav-separator"></span>
+        {#if !noEditor}<span class="diff-nav-separator"></span>{/if}
         <button class="icon" title="Previous file" disabled={!hasPreviousFile} onclick={() => previousFile()}>
           <Icon of={ArrowLeftIcon} />
         </button>
@@ -262,35 +347,53 @@
           <Icon of={ArrowRightIcon} />
         </button>
       {/if}
-      <span class="diff-nav-separator"></span>
-      <button
-        class="icon{collapse ? ' active' : ''}"
-        title={collapse ? "Show unchanged lines" : "Fold unchanged lines"}
-        aria-pressed={collapse}
-        onclick={toggleCollapse}
-      >
-        <Icon of={FoldIcon} />
-      </button>
+      {#if !noEditor}
+        <span class="diff-nav-separator"></span>
+        <button
+          class="icon{collapse ? ' active' : ''}"
+          title={collapse ? "Show unchanged lines" : "Fold unchanged lines"}
+          aria-pressed={collapse}
+          onclick={toggleCollapse}
+        >
+          <Icon of={FoldIcon} />
+        </button>
+      {/if}
     </div>
     <FileIcon path={source.path} />
-    <span class="path">{source.path}</span>
-    {#if texts}
+    <span class="path">{source.kind === "submodule" ? `${source.submodule}/${source.path}` : source.path}</span>
+    {#if texts ?? images}
+      {@const sides = (texts ?? images)!}
       <span class="muted small-text diff-sides">
-        {texts.left} ↔ {texts.right}
+        {sides.left} ↔ {sides.right}
       </span>
     {/if}
     <span class="spacer"></span>
-    {#if pickable && mode === "split"}<span class="muted small-text diff-hint">Click line numbers to pick single lines</span>{/if}
+    {#if pickable && mode === "split" && !previewing}<span class="muted small-text diff-hint">Click line numbers to pick single lines</span>{/if}
     {#if source.kind === "conflict"}
       <button class="primary small" onclick={() => resolve(source.path)}>Resolve…</button>
     {/if}
-    <div class="segmented">
-      <button class={mode === "split" ? "active" : ""} onclick={() => switchMode("split")}>Side by side</button>
-      <button class={mode === "unified" ? "active" : ""} onclick={() => switchMode("unified")}>Unified</button>
+    <div class="segmented icons">
+      {#if image}
+        {@render modeButton("Side by side", SplitViewIcon, imageMode === "split", () => switchImageMode("split"))}
+        {@render modeButton("Slider", SliderViewIcon, imageMode === "slider", () => switchImageMode("slider"), !!images && !(images.before && images.after))}
+      {:else}
+        {@render modeButton("Side by side", SplitViewIcon, !previewing && mode === "split", () => switchMode("split"))}
+        {@render modeButton("Unified", UnifiedViewIcon, !previewing && mode === "unified", () => switchMode("unified"))}
+        {#if markdown}{@render modeButton("Preview", PreviewIcon, previewing, () => showPreview(true))}{/if}
+      {/if}
     </div>
   </header>
   {#if error}<p class="error-text">{error}</p>{/if}
-  {#if texts && !error}
+  {#if images && !error}
+    <ImageDiff before={images.before} after={images.after} beforeLabel={images.left || "Before"} afterLabel={images.right || "After"} mode={imageMode} />
+  {:else if previewing && texts && !error}
+    <MarkdownPreview
+      before={texts.left ? texts.original : null}
+      after={!texts.right || texts.right === "Deleted" ? null : texts.modified}
+      beforeLabel={texts.left || "Before"}
+      afterLabel={texts.right || "After"}
+    />
+  {:else if texts && !error}
     <DiffEditor
       original={texts.original}
       modified={texts.modified}

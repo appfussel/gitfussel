@@ -1,6 +1,6 @@
 //! Operations on the commits recorded for submodules.
 
-use crate::{Repo, cli, preserve, repo::gx};
+use crate::{Commit, FileStatus, LogQuery, Repo, cli, preserve, repo::gx};
 use gix::bstr::{BStr, ByteSlice};
 use gix::index::entry::Stage;
 use ide_core::{CancellationToken, IdeError, IdeResult};
@@ -27,6 +27,36 @@ pub struct Submodule {
     /// `update = none` or `active = false`: `git submodule update --init` leaves it out.
     pub skipped: bool,
 }
+
+/// A submodule's change in the working tree: the commits its checkout moved by since HEAD,
+/// and the files changed inside it.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmoduleChange {
+    pub path: String,
+    /// The commit HEAD records; `None` for a submodule added since.
+    pub head: Option<String>,
+    /// The commit checked out in it; `None` until it is initialized.
+    pub current: Option<String>,
+    /// Commits the checkout has that HEAD's commit lacks, newest first.
+    pub added: Vec<Commit>,
+    /// Commits HEAD's commit has that the checkout lacks, newest first.
+    pub removed: Vec<Commit>,
+    /// Files changed inside the checkout, relative to it.
+    pub files: Vec<FileStatus>,
+}
+
+/// A submodule pointer a push would publish while the commit it points to is on none of the
+/// submodule's remote branches yet (as of its last fetch).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UnpushedPointer {
+    pub path: String,
+    pub commit: String,
+}
+
+/// Commits listed per side of a [`SubmoduleChange`].
+const CHANGE_COMMITS: u32 = 100;
 
 #[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -91,6 +121,84 @@ impl Repo {
                 (self.initialized_submodule(&rel).is_none() && !skipped.contains(&rel)).then_some(rel)
             })
             .collect())
+    }
+
+    /// The initialized submodule at `path` (relative, with `/`) as a repository of its own,
+    /// allowed to run git when this one is.
+    pub fn submodule_repo(&self, path: &str) -> IdeResult<Repo> {
+        let rel = Path::new(path);
+        if !self.submodule_links()?.iter().any(|(link, _)| link == rel) {
+            return Err(IdeError::invalid(format!("{path} is not a submodule")));
+        }
+        let root = self
+            .initialized_submodule(rel)
+            .ok_or_else(|| IdeError::invalid(format!("Submodule {path} is not initialized")))?;
+        let child = Self::discover(&root)?
+            .filter(|child| child.root() == root)
+            .ok_or_else(|| IdeError::invalid(format!("Submodule {path} has no repository")))?;
+        child.set_execution_allowed(self.execution_allowed.load(std::sync::atomic::Ordering::Acquire));
+        Ok(child)
+    }
+
+    /// How the submodule at `path` differs from what HEAD records for it.
+    pub fn submodule_change(&self, path: &str) -> IdeResult<SubmoduleChange> {
+        let head = match self.head()?.1 {
+            Some(rev) => self.diff_entry_at(&self.root().join(path), &rev)?.and_then(|entry| entry.gitlink),
+            None => None,
+        };
+        let mut change = SubmoduleChange {
+            path: path.to_owned(),
+            head,
+            current: None,
+            added: Vec::new(),
+            removed: Vec::new(),
+            files: Vec::new(),
+        };
+        let Ok(child) = self.submodule_repo(path) else { return Ok(change) };
+        let log = |range: Option<String>, branch: Option<String>| {
+            // A commit missing from the checkout (not fetched yet) leaves the list empty.
+            child.log(&LogQuery { range, branch, limit: CHANGE_COMMITS, ..Default::default() }).unwrap_or_default()
+        };
+        change.current = child.head()?.1;
+        match (&change.head, &change.current) {
+            (Some(head), Some(current)) if head != current => {
+                change.added = log(Some(format!("{head}..{current}")), None);
+                change.removed = log(Some(format!("{current}..{head}")), None);
+            }
+            (None, Some(current)) => change.added = log(None, Some(current.clone())),
+            _ => {}
+        }
+        change.files = child.status()?;
+        Ok(change)
+    }
+
+    /// Submodule pointers that `to` records differently from `from` (all of them without
+    /// `from`, for a new branch) whose commits no remote branch of the submodule has.
+    /// Submodules that are not initialized, have no remote or lack the commit are left out.
+    pub fn unpushed_pointers(&self, from: Option<&str>, to: &str) -> IdeResult<Vec<UnpushedPointer>> {
+        let mut out = Vec::new();
+        for (rel, _) in self.submodule_links()? {
+            let full = self.root().join(&rel);
+            let Some(commit) = self.diff_entry_at(&full, to)?.and_then(|entry| entry.gitlink) else { continue };
+            if let Some(from) = from
+                && self.diff_entry_at(&full, from)?.and_then(|entry| entry.gitlink).as_deref() == Some(commit.as_str())
+            {
+                continue;
+            }
+            let path = ide_core::ipc_path::to_ipc(&rel);
+            let Ok(child) = self.submodule_repo(&path) else { continue };
+            let _scope = child.execution_scope();
+            if child.remotes()?.is_empty()
+                || cli::run(child.root(), &["cat-file", "-e", &format!("{commit}^{{commit}}")], None).is_err()
+            {
+                continue;
+            }
+            let out_of = cli::run(child.root(), &["branch", "-r", "--contains", &commit], None)?;
+            if String::from_utf8_lossy(&out_of.stdout).trim().is_empty() {
+                out.push(UnpushedPointer { path, commit });
+            }
+        }
+        Ok(out)
     }
 
     /// The submodules recorded in the index, with the state of their checkouts.

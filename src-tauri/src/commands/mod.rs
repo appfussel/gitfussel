@@ -15,6 +15,7 @@ pub mod lfs;
 pub mod open;
 pub mod ops;
 pub mod patch;
+pub mod project;
 pub mod read;
 pub mod remotes;
 pub mod repo;
@@ -68,6 +69,7 @@ macro_rules! all_commands {
         tauri_specta::collect_commands![
             crate::commands::repo::open_repo,
             crate::commands::repo::trust_repo,
+            crate::commands::repo::untrust_repo,
             crate::commands::repo::close_repo,
             crate::commands::repo::init_repo,
             crate::commands::repo::clone_repo,
@@ -87,6 +89,7 @@ macro_rules! all_commands {
             crate::commands::read::diff_with_worktree,
             crate::commands::read::file_at,
             crate::commands::read::worktree_file,
+            crate::commands::read::image_at,
             crate::commands::read::branches,
             crate::commands::read::remotes,
             crate::commands::read::tags,
@@ -118,6 +121,10 @@ macro_rules! all_commands {
             crate::commands::submodules::update_submodules,
             crate::commands::submodules::sync_submodules,
             crate::commands::submodules::add_submodule,
+            crate::commands::submodules::submodule_change,
+            crate::commands::submodules::submodule_file,
+            crate::commands::submodules::submodule_image,
+            crate::commands::submodules::unpushed_pointers,
             crate::commands::bisect::bisect_state,
             crate::commands::bisect::bisect_start,
             crate::commands::bisect::bisect_mark,
@@ -126,6 +133,13 @@ macro_rules! all_commands {
             crate::commands::lfs::lfs_track,
             crate::commands::lfs::lfs_untrack,
             crate::commands::lfs::pull_lfs,
+            crate::commands::project::config_values_in,
+            crate::commands::project::set_local_config,
+            crate::commands::project::object_stats,
+            crate::commands::project::gc,
+            crate::commands::project::prune,
+            crate::commands::project::background_maintenance,
+            crate::commands::project::set_background_maintenance,
             crate::commands::stash::stash_push,
             crate::commands::stash::stash_apply,
             crate::commands::stash::stash_drop,
