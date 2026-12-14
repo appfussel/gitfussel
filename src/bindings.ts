@@ -199,6 +199,10 @@ export const commands = {
 	saveSettings: (settings: Settings) => __TAURI_INVOKE<void>("save_settings", { settings }),
 	/**  Version of the configured git, e.g. `2.47.1`. */
 	gitVersion: () => __TAURI_INVOKE<string>("git_version"),
+	/**  Writes an error of the UI to the log file, next to the backend's own. */
+	logError: (message: string) => __TAURI_INVOKE<void>("log_error", { message }),
+	/**  The folder with the log files, for "Show Log Folder". */
+	logFolder: () => __TAURI_INVOKE<string>("log_folder"),
 	/**  A PNG, JPEG or SVG file as a data URL, for a repository's avatar. */
 	readImage: (path: string) => __TAURI_INVOKE<string>("read_image", { path }),
 };

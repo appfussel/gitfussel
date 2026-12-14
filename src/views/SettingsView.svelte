@@ -7,8 +7,10 @@
   import ShortcutEditor from "../components/ShortcutEditor.svelte";
   import { api, baseName, errorMessage, type Settings } from "../lib/api";
   import { app } from "../lib/app.svelte";
+  import { BranchIcon, CheckIcon, CloseIcon, ConsoleIcon, GearIcon, KeyboardIcon, ThemeIcon, TrustIcon, WarnIcon } from "../lib/icons";
   import { BranchIcon, CheckIcon, CloseIcon, DownloadIcon, GearIcon, KeyboardIcon, ThemeIcon, TrustIcon, WarnIcon } from "../lib/icons";
   import { shortcuts } from "../lib/shortcuts.svelte";
+  import { revealInFileManager } from "../lib/open";
   import { FLAVORS, setTheme, storedTheme, type Theme } from "../lib/theme";
   import { canInstall, checkForUpdates } from "../lib/updates";
 
@@ -234,6 +236,18 @@
               </span>
             {/each}
             <input placeholder={protectedBranches.length ? "" : "main, release/*"} bind:value={newBranch} onkeydown={onBranchKey} onblur={addBranches} />
+          </div>
+        </div>
+      </SettingsCard>
+
+      <SettingsCard id="logs" title="Logs" icon={ConsoleIcon}>
+        <div class="settings-item">
+          <div class="settings-label">
+            <span>Log files</span>
+            <span class="settings-hint">Errors and crashes are written to one file per day, kept for a week. Attach the latest one to a bug report.</span>
+          </div>
+          <div class="settings-control end">
+            <button onclick={() => api.logFolder().then(revealInFileManager, (e) => notify("error", errorMessage(e)))}>Show Log Folder</button>
           </div>
         </div>
       </SettingsCard>

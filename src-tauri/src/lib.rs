@@ -1,6 +1,7 @@
 pub mod askpass;
 mod commands;
 mod events;
+mod logging;
 mod settings;
 mod state;
 
@@ -48,6 +49,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
+            logging::init(&app.path().app_log_dir()?, &app.package_info().version.to_string());
             let handle = app.handle().clone();
             let askpass = {
                 let handle = handle.clone();

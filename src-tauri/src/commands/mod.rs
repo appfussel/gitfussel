@@ -177,6 +177,8 @@ macro_rules! all_commands {
             crate::commands::settings::get_settings,
             crate::commands::settings::save_settings,
             crate::commands::settings::git_version,
+            crate::commands::settings::log_error,
+            crate::commands::settings::log_folder,
             crate::commands::settings::read_image,
         ]
     };

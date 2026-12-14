@@ -29,6 +29,8 @@ tracing.workspace = true
 
 ide-core.workspace = true
 ide-vcs.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std", "registry", "tracing-log"] }
+tracing-appender = "0.2"
 
 [dev-dependencies]
 tempfile.workspace = true
