@@ -44,6 +44,7 @@ class AppState {
   };
 
   notify = (kind: Toast["kind"], text: string, action?: ToastAction | ToastAction[]) => {
+    if (kind === "error") api.logError(text).catch(() => {});
     const id = nextId++;
     const actions = action ? [action].flat() : [];
     this.toasts = [...this.toasts.slice(-4), { id, kind, text, actions }];
