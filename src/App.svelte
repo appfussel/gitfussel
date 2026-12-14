@@ -16,6 +16,7 @@
   import { CloseIcon, GearIcon } from "./lib/icons";
   import { shortcuts, type ShortcutId } from "./lib/shortcuts.svelte";
   import { tabs } from "./lib/tabs.svelte";
+  import { checkForUpdates } from "./lib/updates";
   import RepoWindow from "./views/RepoWindow.svelte";
   import SettingsView from "./views/SettingsView.svelte";
   import Welcome from "./views/Welcome.svelte";
@@ -26,6 +27,11 @@
 
   onMount(() => {
     tabs.restore();
+    // Not while developing: the version there is whatever tauri.conf.json says.
+    if (import.meta.env.DEV) return;
+    api.getSettings().then((s) => {
+      if (s.checkForUpdates !== false) checkForUpdates();
+    });
   });
 
   // Only the shown repository loads and polls; the others catch up when they are shown again.

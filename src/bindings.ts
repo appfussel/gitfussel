@@ -1069,6 +1069,8 @@ export type Settings = {
 	myIdentities?: string[],
 	/**  Command that opens files, e.g. `code` or `idea`; empty opens them with the system's default app. */
 	editor?: string,
+	/**  Looks for a newer release at start; installs it where the app can replace itself, otherwise links to it. */
+	checkForUpdates?: boolean,
 };
 
 export type Stash = Stash_Serialize | Stash_Deserialize;
