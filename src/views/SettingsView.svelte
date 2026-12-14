@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getVersion } from "@tauri-apps/api/app";
   import { onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
   import RepoAvatar from "../components/RepoAvatar.svelte";
@@ -6,9 +7,10 @@
   import ShortcutEditor from "../components/ShortcutEditor.svelte";
   import { api, baseName, errorMessage, type Settings } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { BranchIcon, CheckIcon, CloseIcon, GearIcon, KeyboardIcon, ThemeIcon, TrustIcon, WarnIcon } from "../lib/icons";
+  import { BranchIcon, CheckIcon, CloseIcon, DownloadIcon, GearIcon, KeyboardIcon, ThemeIcon, TrustIcon, WarnIcon } from "../lib/icons";
   import { shortcuts } from "../lib/shortcuts.svelte";
   import { FLAVORS, setTheme, storedTheme, type Theme } from "../lib/theme";
+  import { canInstall, checkForUpdates } from "../lib/updates";
 
   const { saveSettings, notify } = app;
   let draft = $state<Settings>(app.settings);
@@ -16,6 +18,14 @@
   let git = $state<{ ok: boolean; text: string } | null>(null);
   let theme = $state<Theme>(storedTheme());
   let newBranch = $state("");
+  let version = $state("");
+  let checking = $state(false);
+
+  const checkNow = async () => {
+    checking = true;
+    await checkForUpdates(true);
+    checking = false;
+  };
 
   $effect(() => {
     draft = app.settings;
@@ -47,7 +57,10 @@
     checkGit();
   };
 
-  onMount(checkGit);
+  onMount(() => {
+    checkGit();
+    getVersion().then((v) => (version = v));
+  });
 
   const save = async () => {
     await saveSettings(draft);
@@ -169,6 +182,36 @@
         <div class="settings-item stacked">
           <span class="settings-hint">Click a shortcut and press the new keys. Changes apply right away.</span>
           <ShortcutEditor />
+        </div>
+      </SettingsCard>
+
+      <SettingsCard id="updates" title="Updates" icon={DownloadIcon}>
+        <div class="settings-item">
+          <label class="settings-label" for="settings-updates">
+            <span>{canInstall ? "Update automatically" : "Check for updates at start"}</span>
+            <span class="settings-hint">
+              {canInstall
+                ? "Installs a new release at start and offers to restart; otherwise it is used the next time gitfussel starts."
+                : "Asks GitHub for the newest release and shows a link to download it."}
+            </span>
+          </label>
+          <div class="settings-control end">
+            <input
+              id="settings-updates"
+              type="checkbox"
+              checked={draft.checkForUpdates !== false}
+              onchange={(e) => (draft = { ...draft, checkForUpdates: e.currentTarget.checked })}
+            />
+          </div>
+        </div>
+        <div class="settings-item">
+          <div class="settings-label">
+            <span>Version</span>
+            <span class="settings-hint">gitfussel {version}</span>
+          </div>
+          <div class="settings-control end">
+            <button disabled={checking} onclick={checkNow}>{checking ? "Checking…" : "Check now"}</button>
+          </div>
         </div>
       </SettingsCard>
 
