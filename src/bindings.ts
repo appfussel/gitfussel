@@ -168,8 +168,8 @@ export const commands = {
 	deleteTag: (id: string, name: string) => __TAURI_INVOKE<DeletedTag>("delete_tag", { id, name }),
 	deleteTagOnRemotes: (id: string, deleted: DeletedTag) => __TAURI_INVOKE<null>("delete_tag_on_remotes", { id, deleted }),
 	remoteTags: (id: string, remote: string) => __TAURI_INVOKE<RemoteTag[]>("remote_tags", { id, remote }),
-	/**  Returns the tag as the remote now has it. */
-	pushTag: (id: string, name: string, remote: string) => __TAURI_INVOKE<RemoteTag>("push_tag", { id, name, remote }),
+	/**  Returns the tag as the remote now has it. With `force` it replaces a tag that points elsewhere there. */
+	pushTag: (id: string, name: string, remote: string, force: boolean) => __TAURI_INVOKE<RemoteTag>("push_tag", { id, name, remote, force }),
 	addWorktree: (id: string, path: string, commitish: string, newBranch: string | null) => __TAURI_INVOKE<null>("add_worktree", { id, path, commitish, newBranch }),
 	removeWorktree: (id: string, path: string, force: boolean) => __TAURI_INVOKE<null>("remove_worktree", { id, path, force }),
 	mergeSides: (id: string) => __TAURI_INVOKE<MergeSides>("merge_sides", { id }),

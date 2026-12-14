@@ -123,12 +123,16 @@ pub async fn delete_tag_on_remotes(app: AppHandle, id: String, deleted: DeletedT
     operation(&app, &id, move |r, cancel, out| r.delete_tag_on_remotes(&deleted, cancel, out)).await
 }
 
-/// Returns the tag as the remote now has it.
+/// Returns the tag as the remote now has it. With `force` it replaces a tag that points elsewhere there.
 #[tauri::command]
 #[specta::specta]
-pub async fn push_tag(app: AppHandle, id: String, name: String, remote: String) -> IdeResult<RemoteTag> {
+pub async fn push_tag(app: AppHandle, id: String, name: String, remote: String, force: bool) -> IdeResult<RemoteTag> {
     operation(&app, &id, move |r, cancel, out| {
-        r.push_tag(&name, &remote, cancel, out)?;
+        if force {
+            r.force_push_tag(&name, &remote, cancel, out)?;
+        } else {
+            r.push_tag(&name, &remote, cancel, out)?;
+        }
         r.local_tag(&name)
     })
     .await

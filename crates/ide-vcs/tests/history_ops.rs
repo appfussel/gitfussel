@@ -1070,6 +1070,27 @@ fn local_tag_matches_the_pushed_one() {
 }
 
 #[test]
+fn force_push_tag_replaces_a_moved_tag() {
+    let fx = Fixture::new();
+    let bare = fx._tmp.path().join("origin.git");
+    git_in(fx._tmp.path(), &["init", "-q", "--bare", bare.to_str().unwrap()]);
+    fx.write("a.txt", "1\n");
+    fx.commit_all("one");
+    fx.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
+    let repo = fx.repo();
+    let (cancel, out) = quiet();
+    repo.create_tag("v1", "HEAD", None, false).unwrap();
+    repo.push_tag("v1", "origin", &cancel, &out).unwrap();
+    fx.write("a.txt", "2\n");
+    fx.commit_all("two");
+    repo.create_tag("v1", "HEAD", None, true).unwrap();
+
+    assert!(repo.push_tag("v1", "origin", &cancel, &out).is_err());
+    repo.force_push_tag("v1", "origin", &cancel, &out).unwrap();
+    assert_eq!(git_in(&bare, &["rev-parse", "v1"]), fx.git(&["rev-parse", "HEAD"]));
+}
+
+#[test]
 fn push_goes_to_an_upstream_with_another_name() {
     let fx = Fixture::new();
     let bare = fx._tmp.path().join("origin.git");
