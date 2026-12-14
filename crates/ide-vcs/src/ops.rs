@@ -583,12 +583,17 @@ pub(crate) fn push_tag(
     name: &str,
     remote: &str,
     delete: bool,
+    force: bool,
     cancel: &CancellationToken,
     on_output: &dyn Fn(String),
 ) -> IdeResult<crate::PushReport> {
     let tag = tag_ref(name)?;
     remote_push_urls(r, remote, cancel)?;
-    let spec = if delete { format!(":{tag}") } else { format!("{tag}:{tag}") };
+    let spec = match (delete, force) {
+        (true, _) => format!(":{tag}"),
+        (false, true) => format!("+{tag}:{tag}"),
+        (false, false) => format!("{tag}:{tag}"),
+    };
     let mut report = crate::PushReport::new(Some(remote.to_owned()));
     crate::push_report::run(
         &mut report,

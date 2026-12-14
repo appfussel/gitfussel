@@ -158,7 +158,7 @@
 
   const push = async (names: string[]) => {
     if (!names.length) return;
-    const picked = await dialogs.show(TagPushDialog, (close: (picked: string[] | null) => void) => ({
+    const result = await dialogs.show(TagPushDialog, (close: (result: { picked: string[]; force: boolean } | null) => void) => ({
       id,
       names,
       commits,
@@ -166,10 +166,11 @@
       onRemote: remoteByTag,
       onClose: close,
     }));
-    if (!picked?.length) return;
+    if (!result?.picked.length) return;
+    const { picked, force } = result;
     const to = picked.length === 1 ? picked[0] : `${picked.length} remotes`;
-    const ok = await run(`Push ${label(names)} to ${to}`, async () => {
-      for (const remote of picked) for (const name of names) remoteTags.pushed(id, remote, await api.pushTag(id, name, remote));
+    const ok = await run(`${force ? "Force push" : "Push"} ${label(names)} to ${to}`, async () => {
+      for (const remote of picked) for (const name of names) remoteTags.pushed(id, remote, await api.pushTag(id, name, remote, force));
       return true;
     });
     if (ok) notify("success", `Pushed ${label(names)} to ${to}`);

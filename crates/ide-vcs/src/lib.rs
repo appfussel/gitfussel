@@ -2606,7 +2606,18 @@ impl Repo {
         on_output: &dyn Fn(String),
     ) -> IdeResult<PushReport> {
         let _scope = self.execution_scope();
-        ops::push_tag(self, tag, remote, false, cancel, on_output)
+        ops::push_tag(self, tag, remote, false, false, cancel, on_output)
+    }
+    /// Pushes one tag to `remote`, replacing a tag of the same name that points elsewhere there.
+    pub fn force_push_tag(
+        &self,
+        tag: &str,
+        remote: &str,
+        cancel: &CancellationToken,
+        on_output: &dyn Fn(String),
+    ) -> IdeResult<PushReport> {
+        let _scope = self.execution_scope();
+        ops::push_tag(self, tag, remote, false, true, cancel, on_output)
     }
     /// Deletes a tag on `remote` (Delete on Remote, after deleting it locally).
     pub fn delete_remote_tag(
@@ -2617,7 +2628,7 @@ impl Repo {
         on_output: &dyn Fn(String),
     ) -> IdeResult<()> {
         let _scope = self.execution_scope();
-        ops::push_tag(self, tag, remote, true, cancel, on_output).map(drop)
+        ops::push_tag(self, tag, remote, true, false, cancel, on_output).map(drop)
     }
     /// Deletes a locally removed tag on the configured remotes only at its original tip.
     pub fn delete_tag_on_remotes(
