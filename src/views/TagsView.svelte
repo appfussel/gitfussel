@@ -12,6 +12,7 @@
   import { remoteTags } from "../lib/remoteTags.svelte";
   import { useRepo } from "../lib/repo.svelte";
   import CommitDetails from "./log/CommitDetails.svelte";
+  import TagPushDialog from "../dialogs/TagPushDialog.svelte";
 
   let { onShowLog }: { onShowLog: (commit: string) => void } = $props();
 
@@ -157,16 +158,21 @@
 
   const push = async (names: string[]) => {
     if (!names.length) return;
-    const remote =
-      remotes.length === 1
-        ? remotes[0].name
-        : ((await form({ title: `Push ${label(names)}`, fields: [{ name: "remote", label: "Remote", type: "select", value: remotes[0]?.name, options: remotes.map((r) => ({ value: r.name, label: r.name })) }], confirm: "Push" }))?.remote as string | undefined);
-    if (!remote) return;
-    const ok = await run(`Push ${label(names)} to ${remote}`, async () => {
-      for (const name of names) remoteTags.pushed(id, remote, await api.pushTag(id, name, remote));
+    const picked = await dialogs.show(TagPushDialog, (close: (picked: string[] | null) => void) => ({
+      id,
+      names,
+      commits,
+      remotes,
+      onRemote: remoteByTag,
+      onClose: close,
+    }));
+    if (!picked?.length) return;
+    const to = picked.length === 1 ? picked[0] : `${picked.length} remotes`;
+    const ok = await run(`Push ${label(names)} to ${to}`, async () => {
+      for (const remote of picked) for (const name of names) remoteTags.pushed(id, remote, await api.pushTag(id, name, remote));
       return true;
     });
-    if (ok) notify("success", `Pushed ${label(names)} to ${remote}`);
+    if (ok) notify("success", `Pushed ${label(names)} to ${to}`);
   };
 
   const select = (step: number) => {
