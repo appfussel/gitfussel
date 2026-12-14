@@ -7,8 +7,7 @@
   import ShortcutEditor from "../components/ShortcutEditor.svelte";
   import { api, baseName, errorMessage, type Settings } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { BranchIcon, CheckIcon, CloseIcon, ConsoleIcon, GearIcon, KeyboardIcon, ThemeIcon, TrustIcon, WarnIcon } from "../lib/icons";
-  import { BranchIcon, CheckIcon, CloseIcon, DownloadIcon, GearIcon, KeyboardIcon, ThemeIcon, TrustIcon, WarnIcon } from "../lib/icons";
+  import { BranchIcon, CheckIcon, CloseIcon, DownloadIcon, ConsoleIcon, GearIcon, KeyboardIcon, ThemeIcon, TrustIcon, WarnIcon } from "../lib/icons";
   import { shortcuts } from "../lib/shortcuts.svelte";
   import { revealInFileManager } from "../lib/open";
   import { FLAVORS, setTheme, storedTheme, type Theme } from "../lib/theme";
