@@ -110,13 +110,30 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
 
+      # The notes for this version, from the changelog.
+      - name: Release notes
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            /^## / { found = ($2 == version); next }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "CHANGELOG.md has no section for ${GITHUB_REF_NAME#v}" >&2
+            exit 1
+          fi
+
       - uses: softprops/action-gh-release@v2
         with:
           name: gitfussel ${{ github.ref_name }}
           files: out/*
-          generate_release_notes: true
+          body_path: release-notes.md
