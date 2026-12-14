@@ -1,6 +1,5 @@
 use super::{operation, with_repo};
 use ide_core::{CancellationToken, IdeResult};
-use ide_vcs::PushReport;
 use ide_vcs::{DeletedTag, HeadChange, MergeOptions, MergeOutcome, RebaseEntry, RebaseOptions, RemoteTag, ResetMode};
 use std::path::PathBuf;
 use tauri::AppHandle;
@@ -124,10 +123,15 @@ pub async fn delete_tag_on_remotes(app: AppHandle, id: String, deleted: DeletedT
     operation(&app, &id, move |r, cancel, out| r.delete_tag_on_remotes(&deleted, cancel, out)).await
 }
 
+/// Returns the tag as the remote now has it.
 #[tauri::command]
 #[specta::specta]
-pub async fn push_tag(app: AppHandle, id: String, name: String, remote: String) -> IdeResult<PushReport> {
-    operation(&app, &id, move |r, cancel, out| r.push_tag(&name, &remote, cancel, out)).await
+pub async fn push_tag(app: AppHandle, id: String, name: String, remote: String) -> IdeResult<RemoteTag> {
+    operation(&app, &id, move |r, cancel, out| {
+        r.push_tag(&name, &remote, cancel, out)?;
+        r.local_tag(&name)
+    })
+    .await
 }
 
 #[tauri::command]

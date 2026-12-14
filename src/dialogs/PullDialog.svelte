@@ -88,11 +88,13 @@
     if (ok) notify("success", `Pulled ${from}${rebase ? " with rebase" : ""}`);
   };
 
+  const pullLabel = $derived(`${how.value === "rebase" ? "Pull and rebase" : "Pull"}${remote ? ` from ${remote}` : ""}`);
+
   const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 </script>
 
 {#snippet option(value: "merge" | "rebase", icon: typeof MergeIcon, title: string, text: string)}
-  <label class="pull-how" class:on={how.value === value}>
+  <label class="choice pull-how" class:on={how.value === value}>
     <input type="radio" name="pull-how" checked={how.value === value} onchange={() => (how.value = value)} />
     <Icon of={icon} />
     <span class="pull-how-text">
@@ -120,11 +122,11 @@
           {#each remotes as r (r.name)}
             {@const s = summary(r.name)}
             <li>
-              <label class:on={remote === r.name}>
+              <label class="choice" class:on={remote === r.name}>
                 <input type="radio" name="pull-remote" checked={remote === r.name} onchange={() => (remote = r.name)} />
                 <Icon of={RemoteIcon} />
                 <span class="push-remote-name">{r.name}</span>
-                <span class="push-remote-url" title={r.url}>{r.url}</span>
+                <span class="ellipsis push-remote-url" title={r.url}>{r.url}</span>
                 {#if r.name === upstreamRemote}<span class="push-remote-upstream">upstream</span>{/if}
                 <span class="push-state {s.kind}">{s.text}</span>
               </label>
@@ -145,7 +147,7 @@
         {#each incoming as c (c.id)}
           <li>
             <code>{c.shortId}</code>
-            <span class="commit-preview-summary">{c.summary}</span>
+            <span class="ellipsis commit-preview-summary">{c.summary}</span>
             <span class="muted small-text">{c.author}, {formatTime(c.timeMs)}</span>
           </li>
         {/each}
@@ -180,8 +182,6 @@
   {#snippet footer()}
     <span class="spacer"></span>
     <button onclick={onClose}>Cancel</button>
-    <button class="primary" disabled={!remote || !branch} onclick={pull}>
-      {how.value === "rebase" ? "Pull and rebase" : "Pull"}{remote && branch ? ` from ${remote}/${branch}` : ""}
-    </button>
+    <button class="primary" disabled={!remote || !branch} onclick={pull}>{pullLabel}</button>
   {/snippet}
 </Modal>

@@ -35,6 +35,7 @@
   import { api, logQuery, shortId, type Commit, type PartialCommitFile } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { contextMenu } from "../lib/contextMenu.svelte";
+  import { popupOpened } from "../lib/popup";
   import { dialogs } from "../lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
   import { CheckIcon, ChevronDown, CommitIcon, GearIcon, HistoryIcon, PushIcon, StashIcon } from "../lib/icons";
@@ -119,7 +120,9 @@
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && (optionsOpen = false);
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", onKey);
+    const release = popupOpened(() => (optionsOpen = false));
     return () => {
+      release();
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onKey);
     };
@@ -300,7 +303,9 @@
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && (modeMenu = null);
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", onKey);
+    const release = popupOpened(() => (modeMenu = null));
     return () => {
+      release();
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onKey);
     };
@@ -329,7 +334,7 @@
   const AFTER_LABEL: Record<After, string> = { nothing: "", push: " and Push…", pushAll: " and Push to All Remotes" };
 </script>
 
-<div class="commit-box">
+<div class="pane commit-box">
   <div class="commit-options">
     <Dropdown value={mode} options={MODES} onChange={changeMode} label="Commit kind" />
     {#if mode !== "New commit"}
@@ -403,7 +408,7 @@
       </button>
     </div>
     {#if modeMenu}
-      <ul class="dropdown-list split-menu" role="menu" bind:this={menu} style:right="{modeMenu.right}px" style:bottom="{modeMenu.bottom}px" style:min-width="{modeMenu.minWidth}px">
+      <ul class="popup menu dropdown-list split-menu" role="menu" bind:this={menu} style:right="{modeMenu.right}px" style:bottom="{modeMenu.bottom}px" style:min-width="{modeMenu.minWidth}px">
         {#each AFTERS.filter((a) => a !== "pushAll" || severalRemotes) as after (after)}
           <li>
             <button

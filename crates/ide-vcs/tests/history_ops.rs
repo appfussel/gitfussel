@@ -1044,6 +1044,32 @@ fn push_with_tags() {
 }
 
 #[test]
+fn local_tag_matches_the_pushed_one() {
+    let fx = Fixture::new();
+    let bare = fx._tmp.path().join("origin.git");
+    git_in(fx._tmp.path(), &["init", "-q", "--bare", bare.to_str().unwrap()]);
+    fx.write("a.txt", "1\n");
+    fx.commit_all("one");
+    fx.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
+    let repo = fx.repo();
+    let (cancel, out) = quiet();
+    repo.create_tag("light", "HEAD", None, false).unwrap();
+    repo.create_tag("v1", "HEAD", Some("annotated"), false).unwrap();
+    repo.push_tag("light", "origin", &cancel, &out).unwrap();
+    repo.push_tag("v1", "origin", &cancel, &out).unwrap();
+
+    let remote = repo.remote_tags("origin", &cancel).unwrap();
+    for name in ["light", "v1"] {
+        let local = repo.local_tag(name).unwrap();
+        let pushed = remote.iter().find(|t| t.name == name).unwrap();
+        assert_eq!((&local.target, &local.commit), (&pushed.target, &pushed.commit));
+    }
+    let v1 = repo.local_tag("v1").unwrap();
+    assert_ne!(v1.target, v1.commit);
+    assert!(repo.local_tag("missing").is_err());
+}
+
+#[test]
 fn push_goes_to_an_upstream_with_another_name() {
     let fx = Fixture::new();
     let bare = fx._tmp.path().join("origin.git");

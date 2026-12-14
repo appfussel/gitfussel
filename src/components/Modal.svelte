@@ -27,7 +27,7 @@
       <span>{title}</span>
       <button class="icon" onclick={onClose} aria-label="Close">×</button>
     </header>
-    <div class="modal-body">{@render children()}</div>
+    <div class="pane modal-body">{@render children()}</div>
     {#if footer}<footer class="modal-footer">{@render footer()}</footer>{/if}
   </div>
 </div>

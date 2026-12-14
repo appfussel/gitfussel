@@ -229,4 +229,4 @@
   });
 </script>
 
-<div class="editor diff-editor" bind:this={host}></div>
+<div class="pane editor diff-editor" bind:this={host}></div>

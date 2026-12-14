@@ -45,7 +45,7 @@
       </div>
     {/snippet}
     {#snippet second()}
-      <div class="commit-details">
+      <div class="pane commit-details">
         {#if commit}<CommitDetails {commit} />{/if}
       </div>
     {/snippet}

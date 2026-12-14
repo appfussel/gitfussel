@@ -61,7 +61,7 @@
 <Modal title={`${filePath}${rev ? ` @ ${shortId(rev)}` : ""}`} {onClose} wide="full">
   <Split id="viewer.history" dir="row" initial={340} min={200} sizeSecond>
     {#snippet first()}
-      <div class="viewer-main">
+      <div class="pane viewer-main">
         <div class="row">
           <label class="check">
             <input type="checkbox" bind:checked={annotate} />

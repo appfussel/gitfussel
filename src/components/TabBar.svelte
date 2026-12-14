@@ -72,8 +72,8 @@
       >
         {#if tab.repo}<RepoAvatar name={tab.repo.name} path={tab.repo.root} size={16} />{:else}<Icon of={HomeIcon} size={14} />{/if}
       </button>
-      <span class="window-tab-name">{title(tab)}</span>
-      {#if tab.state?.info?.head}<span class="window-tab-branch">{tab.state.info.head}</span>{/if}
+      <span class="ellipsis window-tab-name">{title(tab)}</span>
+      {#if tab.state?.info?.head}<span class="ellipsis window-tab-branch">{tab.state.info.head}</span>{/if}
       <button class="window-tab-close" title="Close Tab (Ctrl+W)" onmousedown={(e) => e.stopPropagation()} onclick={() => tabs.close(tab)}>
         <Icon of={CloseIcon} />
       </button>

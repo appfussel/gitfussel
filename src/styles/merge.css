@@ -1,0 +1,186 @@
+.merge-view {
+  gap: 8px;
+  --merge-conflict: var(--ctp-red);
+  --merge-modified: var(--ctp-blue);
+  --merge-inserted: var(--ctp-green);
+  --merge-deleted: var(--ctp-overlay1);
+}
+
+.merge-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.merge-step {
+  margin-left: 8px;
+  font-size: 12px;
+}
+
+.merge-status {
+  font-size: 12px;
+  color: var(--ctp-subtext0);
+}
+
+.merge-status.conflicts {
+  color: var(--ctp-red);
+}
+
+.merge-status.done {
+  color: var(--ctp-green);
+}
+
+.merge-editor {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.merge-editor .cm-editor {
+  height: 100%;
+}
+
+.merge-view .cm-merge-chunk {
+  --chunk: var(--merge-modified);
+  --chunk-line: color-mix(in srgb, var(--chunk) 80%, transparent);
+}
+
+.merge-view .cm-merge-conflict {
+  --chunk: var(--merge-conflict);
+}
+
+.merge-view .cm-merge-inserted {
+  --chunk: var(--merge-inserted);
+}
+
+.merge-view .cm-merge-deleted {
+  --chunk: var(--merge-deleted);
+}
+
+.merge-editor .cm-merge-chunk {
+  background: color-mix(in srgb, var(--chunk) 16%, transparent);
+}
+
+.merge-editor .cm-merge-chunk.cm-merge-gap,
+.merge-editor .cm-merge-chunk.cm-merge-gap-after {
+  background: none;
+}
+
+.merge-editor .cm-merge-gap {
+  box-shadow: inset 0 2px 0 var(--chunk);
+}
+
+.merge-editor .cm-merge-gap-after {
+  box-shadow: inset 0 -2px 0 var(--chunk);
+}
+
+/* A resolved chunk keeps only a dashed frame, like IDEA draws it. */
+.merge-editor .cm-merge-chunk.cm-merge-resolved {
+  --dash-top: none;
+  --dash-bottom: none;
+  background: none;
+  box-shadow: none;
+  background-image: var(--dash-top), var(--dash-bottom);
+  background-position: top, bottom;
+  background-size: 6px 1px;
+  background-repeat: repeat-x;
+}
+
+.merge-editor .cm-merge-resolved.cm-merge-first,
+.merge-editor .cm-merge-resolved.cm-merge-gap {
+  --dash-top: linear-gradient(to right, var(--chunk-line) 50%, transparent 0);
+}
+
+.merge-editor .cm-merge-resolved.cm-merge-last,
+.merge-editor .cm-merge-resolved.cm-merge-gap-after {
+  --dash-bottom: linear-gradient(to right, var(--chunk-line) 50%, transparent 0);
+}
+
+/* A dropped change stays visible, greyed out and without a band to the result. */
+.merge-editor .cm-merge-chunk.cm-merge-ignored {
+  --chunk-line: var(--ctp-overlay0);
+  opacity: 0.5;
+}
+
+.merge-editor .cm-merge-gutter .cm-gutterElement {
+  padding: 0 2px;
+}
+
+.merge-editor .cm-merge-gutter {
+  min-width: 34px;
+}
+
+.merge-result {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.merge-connector {
+  flex: none;
+  width: 30px;
+  height: 100%;
+  overflow: hidden;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+.merge-connector path {
+  fill: color-mix(in srgb, var(--chunk) 16%, transparent);
+  stroke: none;
+}
+
+.merge-connector path.cm-merge-resolved {
+  fill: none;
+  stroke: var(--chunk-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.cm-merge-actions {
+  display: inline-flex;
+  gap: 2px;
+  user-select: none;
+}
+
+.cm-merge-actions > span {
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 0 3px;
+  line-height: 1.4;
+}
+
+.cm-merge-apply {
+  color: var(--ctp-blue);
+  font-weight: 700;
+}
+
+.cm-merge-ignore {
+  color: var(--ctp-overlay1);
+}
+
+.cm-merge-actions > span:hover {
+  background: var(--ctp-surface1);
+  color: var(--ctp-text);
+}
+
+.merge-columns {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.merge-columns section {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.merge-columns h4 {
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+}

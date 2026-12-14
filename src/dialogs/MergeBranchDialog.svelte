@@ -60,7 +60,7 @@
 
 <Modal title={`Merge into ${head}`} {onClose}>
   <div class="merge-picker">
-    <label class="log-branches-search">
+    <label class="search-box log-branches-search">
       <Icon of={SearchIcon} />
       <!-- svelte-ignore a11y_autofocus -->
       <input autofocus placeholder="Branch to merge" bind:value={filter} onkeydown={onKeyDown} />
@@ -77,7 +77,7 @@
           ondblclick={() => merge(b.name)}
         >
           <span class="entry-icon"><Icon of={b.remote ? RemoteIcon : BranchIcon} /></span>
-          <span class="entry-text">{b.name}</span>
+          <span class="ellipsis entry-text">{b.name}</span>
           <span class="entry-time">{b.lastCommitMs ? formatTime(b.lastCommitMs) : ""}</span>
         </li>
       {:else}

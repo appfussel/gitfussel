@@ -66,6 +66,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Square,
   SquareArrowOutUpRight,
   SquareTerminal,
   Star,
@@ -169,6 +170,7 @@ export const ResetIcon = ListRestart;
 export const UndoIcon = Undo;
 export const EditIcon = Pencil;
 export const CopyIcon = Copy;
+export const MaximizeIcon = Square;
 /** Arrows up and down: graph and sort options. */
 export const SortIcon = ArrowUpDown;
 export const HistoryIcon = History;

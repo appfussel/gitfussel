@@ -289,7 +289,7 @@
     </p>
   {/if}
   {#if textual}
-    <div class="merge-view">
+    <div class="pane merge-view">
       <div class="merge-toolbar">
         <button class="icon" title="Previous Change" disabled={previous === undefined} onclick={() => previous !== undefined && goTo(previous)}>
           <Icon of={ArrowUpIcon} />
@@ -311,7 +311,7 @@
             </ViewMenu>
           {/if}
         </span>
-        {#if step}<span class="muted merge-step">{step}</span>{/if}
+        {#if step}<span class="muted ellipsis merge-step">{step}</span>{/if}
         <span class="spacer"></span>
         <span class="merge-status{open.length === 0 ? ' done' : conflicts > 0 ? ' conflicts' : ''}">{status}</span>
       </div>
@@ -319,7 +319,7 @@
         {#snippet first()}
           <section>
             <h4>Changes from {labels.yours}</h4>
-            <div class="editor merge-editor" bind:this={oursHost}></div>
+            <div class="pane editor merge-editor" bind:this={oursHost}></div>
           </section>
         {/snippet}
         {#snippet second()}
@@ -329,7 +329,7 @@
                 <h4>Result</h4>
                 <div class="merge-result">
                   <svg class="merge-connector" bind:this={leftBands}></svg>
-                  <div class="editor merge-editor" bind:this={resultHost}></div>
+                  <div class="pane editor merge-editor" bind:this={resultHost}></div>
                   <svg class="merge-connector" bind:this={rightBands}></svg>
                 </div>
               </section>
@@ -337,7 +337,7 @@
             {#snippet second()}
               <section>
                 <h4>Changes from {labels.theirs}</h4>
-                <div class="editor merge-editor" bind:this={theirsHost}></div>
+                <div class="pane editor merge-editor" bind:this={theirsHost}></div>
               </section>
             {/snippet}
           </Split>

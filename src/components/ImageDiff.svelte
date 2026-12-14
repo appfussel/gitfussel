@@ -79,7 +79,7 @@
   </figure>
 {/snippet}
 
-<div class="image-diff">
+<div class="pane image-diff">
   {#if shownMode === "split"}
     <div class="image-split">
       {@render picture("before", before, beforeLabel)}

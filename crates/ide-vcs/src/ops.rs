@@ -652,6 +652,16 @@ pub(crate) fn remote_tags(r: &Repo, remote: &str, cancel: &CancellationToken) ->
     Ok(tags)
 }
 
+pub(crate) fn local_tag(r: &Repo, name: &str) -> IdeResult<crate::RemoteTag> {
+    let tag = tag_ref(name)?;
+    let resolve = |rev: &str| -> IdeResult<String> {
+        let out = run(r.root(), &["rev-parse", "-q", "--verify", rev], None)
+            .map_err(|_| IdeError::invalid(format!("Could not find tag {name}")))?;
+        Ok(out.stdout_str().trim().to_string())
+    };
+    Ok(crate::RemoteTag { name: name.trim().to_string(), target: resolve(&tag)?, commit: resolve(&format!("{tag}^{{commit}}"))? })
+}
+
 pub(crate) fn reflog(
     r: &Repo,
     reference: &str,

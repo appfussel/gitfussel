@@ -12,7 +12,7 @@
 |---|---|---|
 | `crates/ide-core/Cargo.toml` | `license = "Apache-2.0"` instead of `license.workspace = true` | the gitfussel workspace is AGPL-3.0-or-later |
 | `crates/ide-vcs/Cargo.toml` | `license = "Apache-2.0"` instead of `license.workspace = true` | the gitfussel workspace is AGPL-3.0-or-later |
-| `crates/ide-vcs/src/lib.rs`, `crates/ide-vcs/src/ops.rs` | `Repo::remote_tags` and `RemoteTag` | the tag view shows which tags exist on the remotes; upstream has no way to list them |
+| `crates/ide-vcs/src/lib.rs`, `crates/ide-vcs/src/ops.rs`, `crates/ide-vcs/tests/history_ops.rs` | `Repo::remote_tags`, `Repo::local_tag` and `RemoteTag` | the tag view shows which tags exist on the remotes, and marks a pushed tag without asking the remote again; upstream has no way to list them |
 | `crates/ide-vcs/src/lib.rs`, `crates/ide-vcs/src/ops.rs`, `crates/ide-vcs/tests/reflog.rs` | `Repo::reflog` and `ReflogEntry` | the reflog view lists where HEAD has been, to get back after a reset, rebase or squash; upstream has no reflog |
 | `crates/ide-vcs/src/lib.rs`, `crates/ide-vcs/src/history.rs`, `crates/ide-vcs/tests/log_content.rs` | `LogQuery::content`, filtered with `git log -S` / `-G`, and `Repo::content_files` | the log finds commits by what they changed; upstream only searches messages |
 | `crates/ide-vcs/src/lib.rs`, `crates/ide-vcs/src/submodules.rs`, `crates/ide-vcs/tests/submodule_list.rs` | `Repo::submodules`, `Submodule`, `Repo::update_submodules` and `Repo::add_submodule` | the submodules view lists each submodule with its state and updates single ones; upstream only initializes all missing ones and updates from the superproject one by one |

@@ -128,7 +128,7 @@
 <Split id="stash.list" dir="row" initial={360} min={240}>
   {#snippet first()}
     <aside class="entry-pane">
-      <div class="changes-toolbar">
+      <div class="bar">
         <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
         <button class="icon" title="Apply" disabled={!selected} onclick={() => selected && apply(selected, false)}><Icon of={ApplyStashIcon} /></button>
         <button class="icon" title="Pop" disabled={!selected} onclick={() => selected && apply(selected, true)}><Icon of={PopStashIcon} /></button>
@@ -156,11 +156,11 @@
               oncontextmenu={(e) => menu(e, s)}
             >
               <span class="entry-icon stash"><Icon of={StashIcon} /></span>
-              <span class="entry-text" title={d.text}>{d.title}</span>
+              <span class="ellipsis entry-text" title={d.text}>{d.title}</span>
               <span class="entry-time">{formatTime(s.timeMs)}</span>
               <span class="entry-meta">
                 <span class="entry-ref">stash@{`{${s.index}}`}</span>
-                {#if d.branch}<span class="entry-branch"><Icon of={BranchIcon} size={12} />{d.branch}</span>{/if}
+                {#if d.branch}<span class="ellipsis entry-branch"><Icon of={BranchIcon} size={12} />{d.branch}</span>{/if}
                 {#if s.untracked}<span class="tag">unversioned files</span>{/if}
               </span>
             </li>
@@ -187,7 +187,7 @@
               <li class="file-row{file?.path === f.path ? ' selected' : ''}" onclick={() => (file = f)}>
                 <FileIcon path={f.path} />
                 <span class="file-name kind-{f.kind}">{baseName(f.path)}</span>
-                <span class="file-dir">{dirName(f.path)}</span>
+                <span class="ellipsis file-dir">{dirName(f.path)}</span>
               </li>
             {/each}
           </ul>

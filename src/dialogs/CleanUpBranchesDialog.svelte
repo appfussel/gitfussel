@@ -60,7 +60,7 @@
     <div class="cleanup-groups">
       {#each GROUPS as g (g.status)}
         {@const n = count(g.status)}
-        <label class="cleanup-group" class:on={groups[g.status]} class:empty={n === 0} title={g.hint}>
+        <label class="choice cleanup-group" class:on={groups[g.status]} class:empty={n === 0} title={g.hint}>
           <input type="checkbox" checked={groups[g.status]} disabled={n === 0} onchange={(e) => (groups = { ...groups, [g.status]: e.currentTarget.checked })} />
           <span class="cleanup-group-text">
             <span class="ref-chip {g.status}">{g.status === "merged" ? `merged into ${base}` : g.status}</span>
@@ -85,7 +85,7 @@
           <li>
             <label>
               <input type="checkbox" checked={!skipped.has(c.name)} onchange={() => toggleBranch(c.name)} />
-              <span class="cleanup-name">{c.name}</span>
+              <span class="ellipsis cleanup-name">{c.name}</span>
               {#each c.statuses as s (s)}<span class="ref-chip {s}">{s}</span>{/each}
               <span class="cleanup-time">{formatTime(c.lastCommitMs)}</span>
             </label>

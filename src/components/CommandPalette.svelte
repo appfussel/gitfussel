@@ -106,7 +106,7 @@
 {#if palette.open}
   <div class="backdrop palette-backdrop" onmousedown={(e) => e.target === e.currentTarget && close()} role="presentation">
     <div class="palette" role="dialog" aria-label="Find action">
-      <label class="palette-search">
+      <label class="search palette-search">
         <Icon of={SearchIcon} />
         <input bind:this={input} bind:value={query} placeholder="Type an action, a view or a branch" onkeydown={onKeyDown} />
       </label>
@@ -124,8 +124,8 @@
               onclick={() => choose(item)}
             >
               <span class="palette-icon">{#if item.icon}<Icon of={item.icon} size={14} />{/if}</span>
-              <span class="palette-label">{item.label}</span>
-              {#if item.disabled}<span class="palette-reason">{item.disabled}</span>{/if}
+              <span class="ellipsis palette-label">{item.label}</span>
+              {#if item.disabled}<span class="ellipsis palette-reason">{item.disabled}</span>{/if}
               <span class="palette-group">{item.group}</span>
               {#if item.keys}<span class="palette-keys">{#each keysOf(item.keys) as k (k)}<kbd>{k}</kbd>{/each}</span>{/if}
             </li>

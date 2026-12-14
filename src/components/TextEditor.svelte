@@ -97,4 +97,4 @@
   });
 </script>
 
-<div class="editor" bind:this={host}></div>
+<div class="pane editor" bind:this={host}></div>

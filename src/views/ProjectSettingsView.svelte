@@ -177,12 +177,12 @@
   });
 </script>
 
-<div class="settings-host">
+<div class="pane settings-host">
   <div class="page settings">
     <div class="settings-column">
       <div class="project-settings-header">
         <span class="project-settings-name">{name}</span>
-        <span class="settings-repo-path" title={root}>{root}</span>
+        <span class="ellipsis settings-repo-path" title={root}>{root}</span>
       </div>
 
       <SettingsCard id="project-views" title="Tabs" icon={TabsIcon}>

@@ -3,7 +3,7 @@ import App from "./App.svelte";
 import { app } from "./lib/app.svelte";
 import { initTheme } from "./lib/theme";
 import "./catppuccin.css";
-import "./styles.css";
+import "./styles/index.css";
 
 initTheme();
 app.start();

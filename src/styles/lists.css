@@ -1,0 +1,154 @@
+/* Lists */
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  cursor: default;
+  user-select: none;
+  min-height: 26px;
+}
+
+.file-row:hover,
+.history-row:hover,
+.entry-row:hover {
+  background: var(--hover);
+}
+
+.file-row.selected,
+.history-row.selected,
+.entry-row.selected {
+  background: var(--selected);
+}
+
+.file-name {
+  white-space: nowrap;
+}
+
+.file-dir {
+  color: var(--fg-3);
+  font-size: 12px;
+}
+
+.include {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.kind-added {
+  color: var(--added);
+}
+
+.kind-modified,
+.kind-renamed {
+  color: var(--modified);
+}
+
+.kind-deleted {
+  color: var(--deleted);
+}
+
+.kind-ignored {
+  color: color-mix(in srgb, var(--ctp-yellow) 55%, var(--ctp-overlay1));
+}
+
+.kind-untracked {
+  color: var(--untracked);
+}
+
+.kind-conflicted {
+  color: var(--conflicted);
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  min-height: 28px;
+}
+
+.group-header .tree-chevron {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Files under a group: a guide line below the group's chevron, checkboxes one step right. */
+.tree-children {
+  margin-left: 15px;
+  border-left: 1px solid var(--border);
+}
+
+.tree-children .file-row {
+  padding-left: 42px;
+}
+
+.history-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: default;
+}
+
+.tag {
+  font-size: 11px;
+  border-radius: 3px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+}
+
+.tag.new {
+  color: var(--added);
+  border-color: var(--added);
+}
+
+.tag.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+/* File icons */
+.file-icon {
+  flex: none;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+
+.file-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.file-row .file-icon {
+  margin-right: 6px;
+}
+
+/* Changes grouped by directory */
+.tree-children .dir-row {
+  padding-left: 10px;
+}
+
+.dir-row .tree-chevron {
+  display: inline-flex;
+  color: var(--fg-2);
+}
+
+.tree-children .tree-children {
+  margin-left: 16px;
+}
+
+.tree-children .tree-children .file-row {
+  padding-left: 25px;
+}

@@ -54,10 +54,14 @@ export function useBranchActions() {
               label: remotes.length === 1 ? "Delete on Remote" : "Delete on Remotes",
               run: async () => {
                 const ok = await run(`Delete ${label} on ${remotes.length === 1 ? remotes[0].name : "the remotes"}`, async () => {
-                  for (const d of deleted) await api.deleteTagOnRemotes(id, d);
+                  for (const d of deleted) {
+                    await api.deleteTagOnRemotes(id, d);
+                    remoteTags.deleted(id, d);
+                  }
                   return true;
                 });
-                remoteTags.load(id);
+                // A failed delete may have reached some remotes.
+                if (!ok) remoteTags.load(id);
                 if (ok) notify("success", `Deleted ${label} on ${remotes.length === 1 ? remotes[0].name : "the remotes"}`);
               },
             },

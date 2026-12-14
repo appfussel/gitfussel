@@ -86,7 +86,7 @@
 </script>
 
 {#snippet content()}
-  <main class="tab-content">
+  <main class="pane tab-content">
     {#if tab === "Changes"}
       <ChangesView
         onCommitted={(commit: string) => {

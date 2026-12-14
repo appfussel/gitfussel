@@ -68,7 +68,7 @@
 {#if operation === "bisect"}
   <div class="banner bisect-banner">
     <Icon of={BisectIcon} />
-    <span class="banner-text">
+    <span class="ellipsis banner-text">
       {#if bisect?.firstBad}
         <strong>First bad commit:</strong>
         <span class="entry-ref">{shortId(bisect.firstBad)}</span>
@@ -94,7 +94,7 @@
   </div>
 {:else if operation || conflicts > 0}
   <div class="banner">
-    <span class="banner-text">
+    <span class="ellipsis banner-text">
       {#if operation}<strong>{running.current?.title ?? `${operation} in progress`}</strong>{:else}<strong>Unresolved conflicts</strong>{/if}
       {#if step}<span class="muted"> · {step}</span>{/if}
       {#if conflicts > 0}<span class="banner-conflicts">{` · ${conflicts} conflicted file${conflicts === 1 ? "" : "s"}`}</span>{/if}

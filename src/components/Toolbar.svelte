@@ -84,13 +84,6 @@
 <header class="toolbar" class:tinted={!!color} style:--project-color={color || null}>
   <BranchMenu />
   <span class="spacer"></span>
-  {#if app.busy}
-    <span class="busy">
-      <span class="spinner"></span>
-      {app.busy}
-      <button class="small" onclick={() => api.cancelOperation()}>Cancel</button>
-    </span>
-  {/if}
   <button class="with-icon" onclick={merge} disabled={!!app.busy || !repo.info?.head} title={tip(shortcuts.title("Merge a branch into this one", "merge"), blocked)}>
     <Icon of={MergeIcon} /> Merge
   </button>

@@ -27,7 +27,7 @@
           <li class="file-row{file?.path === f.path ? ' selected' : ''}" onclick={() => (file = f)} title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}>
             <FileIcon path={f.path} />
             <span class="file-name kind-{f.kind}">{baseName(f.path)}</span>
-            <span class="file-dir">{dirName(f.path)}</span>
+            <span class="ellipsis file-dir">{dirName(f.path)}</span>
           </li>
         {/each}
       </ul>

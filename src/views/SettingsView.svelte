@@ -97,7 +97,7 @@
   </button>
 {/snippet}
 
-<div class="settings-host">
+<div class="pane settings-host">
   <div class="page settings">
     <div class="settings-column">
       <SettingsCard id="appearance" title="Appearance" icon={ThemeIcon}>
@@ -207,7 +207,7 @@
                   <RepoAvatar name={baseName(r)} path={r} size={22} />
                   <span class="settings-repo-text">
                     <span class="settings-repo-name">{baseName(r)}</span>
-                    <span class="settings-repo-path" title={r}>{r}</span>
+                    <span class="ellipsis settings-repo-path" title={r}>{r}</span>
                   </span>
                   <button class="small" onclick={() => (draft = { ...draft, trustedRepos: trusted.filter((x) => x !== r) })}>Forget</button>
                 </li>

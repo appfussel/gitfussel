@@ -5,6 +5,7 @@
   import { app } from "../lib/app.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
   import { BranchIcon, CloseIcon, FolderIcon, PlusIcon } from "../lib/icons";
+  import { popupOpened } from "../lib/popup";
   import { tabs, type RepoTab } from "../lib/tabs.svelte";
   import Icon from "./Icon.svelte";
   import RepoAvatar from "./RepoAvatar.svelte";
@@ -21,6 +22,8 @@
   let root = $state<HTMLDivElement>();
 
   const recent = $derived((app.settings.recentRepos ?? []).filter((p) => p !== tab.repo?.root).slice(0, 15));
+
+  onMount(() => popupOpened(() => onClose()));
 
   onMount(() => {
     untrack(() => api.repoHeads(recent)).then((list) => (heads = Object.fromEntries(list.map((h) => [h.path, h]))), () => {});
@@ -86,7 +89,7 @@
   </button>
 {/snippet}
 
-<div class="repo-popover" bind:this={root} style:left="{x}px" style:top="{y}px">
+<div class="popup repo-popover" bind:this={root} style:left="{x}px" style:top="{y}px">
   <button class="menu-action" onclick={pick(initRepo)}>
     <Icon of={PlusIcon} /> New Repository…
   </button>

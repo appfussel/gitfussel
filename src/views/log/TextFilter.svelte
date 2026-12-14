@@ -39,7 +39,7 @@
   </button>
 {/snippet}
 
-<label class="text-filter">
+<label class="search-box text-filter">
   <Icon of={SearchIcon} />
   <input placeholder={inChanges ? "Text in the changes" : "Text or hash"} {value} oninput={(e) => onChange(e.currentTarget.value)} onkeydown={(e) => e.key === "Escape" && onChange("")} />
   {@render toggle(regex, () => onRegex(!regex), "Regex", ".*")}

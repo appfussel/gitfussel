@@ -91,6 +91,20 @@
   });
   const localNames = $derived(rows.filter((r) => r.local).map((r) => r.name));
 
+  /** Ahead and behind of the selected local branch against each of its copies on the remotes. */
+  let byRemote = $state<Record<string, Counts>>({});
+  $effect(() => {
+    const row = selected ? byName.get(selected) : null;
+    byRemote = {};
+    if (!row?.local) return;
+    const count = async (range: string) => (await api.log(id, logQuery({ range, limit: COUNT_LIMIT })).catch(() => [])).length;
+    Promise.all(
+      Object.values(row.onRemotes).map(async (b) => [b.name, { ahead: await count(`${b.name}..${row.name}`), behind: await count(`${row.name}..${b.name}`) }] as const),
+    ).then((list) => {
+      if (selected === row.name) byRemote = Object.fromEntries(list);
+    });
+  });
+
   let loading = 0;
   $effect(() => {
     load(rows, base);
@@ -269,6 +283,9 @@
   const avatarColor = (name: string) => `var(--ctp-${AVATAR_COLORS[[...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % AVATAR_COLORS.length]})`;
 
   const number = (n: number) => (n >= COUNT_LIMIT ? `${COUNT_LIMIT - 1}+` : String(n));
+  /** Ahead and behind in words, e.g. "3 to push, 2 to pull"; `none` when both are 0. */
+  const plain = (ahead: number, behind: number, up: string, down: string, none: string) =>
+    [ahead && `${number(ahead)} ${up}`, behind && `${number(behind)} ${down}`].filter(Boolean).join(", ") || none;
 
   /** Why the rows cannot be deleted, or false. */
   const cannotDelete = (list: Row[]) =>
@@ -458,7 +475,7 @@
 <Split id="branches.list" dir="row" initial={420} min={280}>
   {#snippet first()}
     <aside class="entry-pane">
-      <div class="changes-toolbar">
+      <div class="bar">
         <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
         <button class="icon" title="New Branch…" onclick={() => flows.newBranch(repo.info?.head ?? "HEAD")}><Icon of={NewBranchIcon} /></button>
         <button class="icon" title={cannotDelete(picked) ? `Delete\n${cannotDelete(picked)}` : "Delete… (Delete)"} disabled={!picked.length || !!cannotDelete(picked)} onclick={() => remove(picked)}>
@@ -473,7 +490,7 @@
           <Dropdown value={base ?? ""} options={localNames} onChange={(name) => (compare.value = name)} label="Compare with" />
         </div>
       </div>
-      <label class="log-branches-search">
+      <label class="search-box log-branches-search">
         <Icon of={SearchIcon} />
         <input placeholder="Filter branches" bind:value={filter} onkeydown={(e) => e.key === "Escape" && (filter = "")} />
       </label>
@@ -523,12 +540,12 @@
               {:else}
                 <span class="entry-icon branch"><Icon of={BranchIcon} /></span>
               {/if}
-              <span class="entry-text" title={name}>{section.folder && name.startsWith(section.folder) ? name.slice(section.folder.length) : name}</span>
+              <span class="ellipsis entry-text" title={name}>{section.folder && name.startsWith(section.folder) ? name.slice(section.folder.length) : name}</span>
               <span class="entry-time">{formatTime(lastCommit(row))}</span>
               <span class="entry-meta">
                 {#if tip}
                   <span class="entry-author">{tip.author}</span>
-                  <span class="entry-branch" title={tip.summary}>{tip.summary}</span>
+                  <span class="ellipsis entry-branch" title={tip.summary}>{tip.summary}</span>
                 {/if}
               </span>
               <span class="ref-where">
@@ -537,10 +554,10 @@
                 {#each statuses(row) as s (s)}<span class="ref-chip {s}" title={STATUS_TITLE[s]}>{statusText(s)}</span>{/each}
                 <span class="branch-counts">
                   {#if row.local && (row.local.ahead || row.local.behind)}
-                    <span title="Ahead of and behind {row.local.upstream}">↑{row.local.ahead} ↓{row.local.behind}</span>
+                    <span title="Ahead of and behind {row.local.upstream}"><span class="outgoing">↑{row.local.ahead}</span> <span class="incoming">↓{row.local.behind}</span></span>
                   {/if}
                   {#if n && base && name !== base && (n.ahead || n.behind)}
-                    <span title="Commits {base} does not have, and commits it has that this branch does not">{base} +{number(n.ahead)} −{number(n.behind)}</span>
+                    <span title="Commits {base} does not have, and commits it has that this branch does not">{base} <span class="outgoing">↑{number(n.ahead)}</span> <span class="incoming">↓{number(n.behind)}</span></span>
                   {/if}
                 </span>
               </span>
@@ -589,33 +606,53 @@
 
             <div class="branch-stats">
               {#if compared}
-                <div class="branch-stat" class:good={n?.ahead === 0}>
-                  <strong>{n ? number(n.ahead) : "…"}</strong>
-                  <span>ahead of {base}</span>
-                </div>
-                <div class="branch-stat" class:warn={(n?.behind ?? 0) > 0}>
-                  <strong>{n ? number(n.behind) : "…"}</strong>
-                  <span>behind {base}</span>
+                <div class="branch-stat">
+                  <span class="branch-stat-head">Compared with {base}</span>
+                  {#if n}
+                    <strong><span class="outgoing">↑{number(n.ahead)}</span> <span class="incoming">↓{number(n.behind)}</span></strong>
+                    <span>{plain(n.ahead, n.behind, `not in ${base} yet`, `new in ${base}`, `same as ${base}`)}</span>
+                  {:else}
+                    <strong>…</strong>
+                  {/if}
                 </div>
               {/if}
-              <div class="branch-stat" class:warn={gone.has(row.name)} title={row.local?.upstream ?? ""}>
-                {#if row.local?.upstream}
-                  <strong>↑{row.local.ahead} ↓{row.local.behind}</strong>
-                  <span>to {row.local.upstream}</span>
-                {:else if gone.has(row.name)}
+              {#if row.local}
+                {#each Object.entries(row.onRemotes) as [remote, b] (remote)}
+                  {@const c = b.name === row.local.upstream ? row.local : byRemote[b.name]}
+                  <div class="branch-stat" title={b.name}>
+                    <span class="branch-stat-head">Compared with {remote}</span>
+                    {#if c}
+                      <strong><span class="outgoing">↑{number(c.ahead)}</span> <span class="incoming">↓{number(c.behind)}</span></strong>
+                      <span>{plain(c.ahead, c.behind, "to push", "to pull", "nothing to push or pull")}</span>
+                    {:else}
+                      <strong>…</strong>
+                    {/if}
+                  </div>
+                {/each}
+              {/if}
+              {#if gone.has(row.name)}
+                <div class="branch-stat warn">
+                  <span class="branch-stat-head">Upstream</span>
                   <strong>gone</strong>
-                  <span>upstream deleted</span>
-                {:else if row.local}
+                  <span>deleted on the remote</span>
+                </div>
+              {:else if row.local && !Object.keys(row.onRemotes).length}
+                <div class="branch-stat">
+                  <span class="branch-stat-head">Remote</span>
                   <strong>—</strong>
                   <span>not pushed</span>
-                {:else}
+                </div>
+              {:else if !row.local}
+                <div class="branch-stat">
+                  <span class="branch-stat-head">Remote</span>
                   <strong>remote</strong>
                   <span>not checked out</span>
-                {/if}
-              </div>
+                </div>
+              {/if}
               <div class="branch-stat">
+                <span class="branch-stat-head">Last commit</span>
                 <strong>{formatTime(lastCommit(row))}</strong>
-                <span>{tip ? `last commit by ${tip.author}` : "last commit"}</span>
+                {#if tip}<span>by {tip.author}</span>{/if}
               </div>
             </div>
 
@@ -639,7 +676,7 @@
                     <li class:selected={c.id === shownCommit?.id} onclick={() => (shown = c.id)} ondblclick={() => onShowLog(c.id)} title="Double-click to show it in the log">
                       <span class="branch-dot"></span>
                       <span class="branch-avatar" style:background={avatarColor(c.author)} title={c.author}>{initials(c.author)}</span>
-                      <span class="branch-commit-summary">{c.summary}</span>
+                      <span class="ellipsis branch-commit-summary">{c.summary}</span>
                       <span class="entry-ref">{c.shortId}</span>
                       <span class="entry-time">{formatTime(c.timeMs)}</span>
                     </li>

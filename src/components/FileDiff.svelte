@@ -319,9 +319,9 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="file-diff" onkeydown={onKeyDown}>
+<div class="pane file-diff" onkeydown={onKeyDown}>
   <header class="panel-header">
-    <div class="diff-nav">
+    <div class="bar diff-nav">
       {#if !noEditor}
         <button class="icon" title="Previous change (Shift+F7)" disabled={!(position.index > 0 || hasPreviousFile)} onclick={previousChange}>
           <Icon of={ArrowUpIcon} />
@@ -331,7 +331,7 @@
         </button>
       {/if}
       {#if nav}
-        {#if !noEditor}<span class="diff-nav-separator"></span>{/if}
+        {#if !noEditor}<span class="bar-separator"></span>{/if}
         <button class="icon" title="Previous file" disabled={!hasPreviousFile} onclick={() => previousFile()}>
           <Icon of={ArrowLeftIcon} />
         </button>
@@ -348,7 +348,7 @@
         </button>
       {/if}
       {#if !noEditor}
-        <span class="diff-nav-separator"></span>
+        <span class="bar-separator"></span>
         <button
           class="icon{collapse ? ' active' : ''}"
           title={collapse ? "Show unchanged lines" : "Fold unchanged lines"}

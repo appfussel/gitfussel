@@ -1,0 +1,542 @@
+/* Diffs and editors */
+
+.editor {
+  overflow: hidden;
+}
+
+.editor > .cm-editor,
+.editor > .cm-mergeView {
+  flex: 1;
+  min-height: 0;
+}
+
+.cm-mergeView {
+  overflow: auto;
+}
+
+.cm-mergeViewEditors {
+  min-height: 100%;
+}
+
+/* Diff */
+.diff-editor {
+  --diff-del: color-mix(in srgb, var(--ctp-red) 11%, var(--ctp-base));
+  --diff-del-text: color-mix(in srgb, var(--ctp-red) 30%, var(--ctp-base));
+  --diff-ins: color-mix(in srgb, var(--ctp-green) 11%, var(--ctp-base));
+  --diff-ins-text: color-mix(in srgb, var(--ctp-green) 30%, var(--ctp-base));
+  background: var(--ctp-base);
+}
+
+.diff-editor .cm-mergeViewEditor + .cm-mergeViewEditor {
+  border-left: 1px solid var(--border);
+}
+
+/* Commit checkboxes, rollback arrows and lines left out of the commit. */
+.diff-editor .cm-commitGutter .cm-gutterElement,
+.diff-editor .cm-revertGutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px 0 6px;
+}
+
+.diff-editor .cm-revertGutter .cm-gutterElement {
+  padding: 0 2px;
+}
+
+.diff-revert {
+  color: var(--ctp-overlay1);
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.diff-revert:hover {
+  color: var(--accent);
+}
+
+.diff-editor .cm-editor .cm-changedLine.cm-excludedLine,
+.diff-editor .cm-editor .cm-line.cm-excludedLine {
+  background-color: color-mix(in srgb, var(--ctp-surface0) 35%, var(--ctp-base));
+  opacity: 0.6;
+}
+
+.diff-editor .cm-editor .cm-excludedLine .cm-changedText {
+  background: none;
+}
+
+/* Side by side: both line number columns sit in the middle, next to each other. */
+.diff-editor .cm-editor.cm-merge-a .cm-gutters {
+  order: 1;
+  flex-direction: row-reverse;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.diff-editor .cm-editor.cm-merge-a .cm-content {
+  padding-left: 10px;
+}
+
+.diff-editor .cm-editor.cm-merge-a .cm-lineNumbers .cm-gutterElement {
+  padding: 0 8px 0 12px;
+}
+
+.diff-editor .cm-editor.cm-merge-b .cm-lineNumbers .cm-gutterElement {
+  padding: 0 12px 0 8px;
+  text-align: left;
+}
+
+.diff-editor .cm-editor.cm-merge-a .cm-changedLine,
+.diff-editor .cm-editor .cm-deletedChunk {
+  background-color: var(--diff-del);
+}
+
+.diff-editor .cm-editor:not(.cm-merge-a) .cm-changedLine,
+.diff-editor .cm-editor .cm-inlineChangedLine {
+  background-color: var(--diff-ins);
+}
+
+.diff-editor .cm-editor.cm-merge-a .cm-changedText,
+.diff-editor .cm-editor .cm-deletedChunk .cm-deletedText {
+  background: var(--diff-del-text);
+  border-radius: 2px;
+}
+
+.diff-editor .cm-editor:not(.cm-merge-a) .cm-changedText {
+  background: var(--diff-ins-text);
+  border-radius: 2px;
+}
+
+.diff-editor .cm-editor .cm-deletedChunk {
+  padding-left: 0;
+}
+
+.diff-editor .cm-editor .cm-changeGutter {
+  width: 3px;
+  padding: 0;
+}
+
+.diff-editor .cm-editor.cm-merge-a .cm-changedLineGutter,
+.diff-editor .cm-editor .cm-deletedLineGutter {
+  background: var(--ctp-red);
+}
+
+.diff-editor .cm-editor:not(.cm-merge-a) .cm-changedLineGutter {
+  background: var(--ctp-green);
+}
+
+/* No vertical margin: the editor leaves it out of the widget's height, and the line numbers drift. */
+.diff-editor .cm-editor .cm-collapsedLines {
+  padding: 2px 12px;
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 11.5px;
+  color: var(--ctp-overlay1);
+  background: var(--ctp-mantle);
+  border-block: 1px solid var(--border);
+}
+
+.diff-editor .cm-editor .cm-collapsedLines:hover {
+  color: var(--ctp-text);
+  background: var(--ctp-surface0);
+}
+
+.diff-editor .cm-editor .cm-collapsedLines::before,
+.diff-editor .cm-editor .cm-collapsedLines::after {
+  content: "";
+  margin: 0;
+}
+
+.cm-blame {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-3);
+  cursor: pointer;
+  padding: 0 6px;
+  white-space: pre;
+  border-right: 1px solid var(--border);
+}
+
+/* Diff toolbar */
+.diff-nav {
+  margin-right: 4px;
+  padding: 0;
+  border-bottom: none;
+}
+
+.diff-nav button.icon {
+  width: 26px;
+  height: 24px;
+}
+
+.diff-nav-files {
+  position: relative;
+}
+
+.diff-nav-files button.link {
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.diff-nav-files button.link:disabled {
+  color: var(--fg-3);
+  text-decoration: none;
+  cursor: default;
+}
+
+.file-list-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -40px;
+  min-width: 320px;
+  max-width: 520px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 6px;
+}
+
+.file-list-popup ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.file-list-title {
+  padding: 4px 8px 6px;
+}
+
+.file-list-folder,
+.file-list-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.file-list-folder span:not(.muted) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-list-children {
+  margin-left: 15px !important;
+  padding-left: 12px !important;
+  border-left: 1px solid var(--border) !important;
+}
+
+.file-list-file {
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+}
+
+.file-list-file.selected {
+  background: var(--selected);
+}
+
+.file-diff .panel-header > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.file-diff .panel-header > .path,
+.file-diff .panel-header > .diff-hint {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-diff .panel-header > .diff-hint {
+  flex-shrink: 100;
+}
+
+.modal-body > .file-diff:only-child {
+  margin: -12px -14px;
+}
+
+/* Compare with Current */
+.modal-body > .compare {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: -12px -14px;
+}
+
+.compare > .split-pane {
+  flex: 1;
+  min-height: 0;
+}
+
+.compare-files {
+  height: 100%;
+  overflow: auto;
+}
+
+.compare .commit-list {
+  height: 100%;
+}
+
+.compare-subject {
+  padding-left: 10px !important;
+}
+
+/* Picture diff */
+.image-diff {
+  --checker: color-mix(in srgb, var(--ctp-surface0) 60%, var(--bg));
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+
+.image-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.image-side {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.image-side figcaption,
+.image-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.image-label {
+  padding: 1px 8px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.image-label.before {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+
+.image-label.after {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  color: var(--success);
+}
+
+.image-frame,
+.image-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: repeating-conic-gradient(var(--checker) 0 25%, var(--bg) 0 50%) 0 0 / 16px 16px;
+}
+
+.image-frame img,
+.image-layer img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(-50%, -50%);
+}
+
+.image-none {
+  color: var(--fg-3);
+}
+
+.image-stage {
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.image-stage:focus-visible {
+  border-color: var(--accent);
+}
+
+.image-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.image-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--shadow);
+  pointer-events: none;
+}
+
+.image-handle span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  transform: translate(-50%, -50%);
+}
+
+.image-handle span::before,
+.image-handle span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  border: 5px solid transparent;
+  transform: translateY(-50%);
+}
+
+.image-handle span::before {
+  left: 0;
+  border-right-color: var(--accent);
+}
+
+.image-handle span::after {
+  right: 0;
+  border-left-color: var(--accent);
+}
+
+.segmented.icons button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  padding: 0;
+}
+
+.segmented.icons button.active {
+  color: var(--accent);
+}
+
+/* Markdown preview */
+.markdown-preview {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 14px 16px 16px;
+}
+
+.markdown-preview.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.markdown-side {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.markdown-side header {
+  font-size: 12px;
+}
+
+.markdown-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 24px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body h1,
+.markdown-body h2 {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  margin: 1.4em 0 0.6em;
+  line-height: 1.3;
+}
+
+.markdown-body a {
+  color: var(--accent);
+}
+
+.markdown-body code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-2);
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.markdown-body pre {
+  padding: 10px 14px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--bg-2);
+}
+
+.markdown-body pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown-body blockquote {
+  margin: 0;
+  padding: 0 14px;
+  border-left: 3px solid var(--border);
+  color: var(--fg-2);
+}
+
+.markdown-body table {
+  border-collapse: collapse;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+}
+
+.markdown-body img {
+  max-width: 100%;
+}
+
+.markdown-body hr {
+  border: none;
+  border-top: 1px solid var(--border);
+}

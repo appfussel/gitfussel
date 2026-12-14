@@ -156,11 +156,11 @@
           {#each remotes as r (r.name)}
             {@const s = summary(r.name)}
             <li>
-              <label class:on={picked.includes(r.name)}>
+              <label class="choice" class:on={picked.includes(r.name)}>
                 <input type="checkbox" checked={picked.includes(r.name)} onchange={() => toggle(r.name)} />
                 <Icon of={RemoteIcon} />
                 <span class="push-remote-name">{r.name}</span>
-                <span class="push-remote-url" title={r.url}>{r.url}</span>
+                <span class="ellipsis push-remote-url" title={r.url}>{r.url}</span>
                 {#if r.name === upstreamRemote}<span class="push-remote-upstream">upstream</span>{/if}
                 <span class="push-state {s.kind}">{s.text}</span>
               </label>
@@ -209,7 +209,7 @@
         {#each commits as c (c.id)}
           <li>
             <code>{c.shortId}</code>
-            <span class="commit-preview-summary">{c.summary}</span>
+            <span class="ellipsis commit-preview-summary">{c.summary}</span>
             <span class="muted small-text">{c.author}, {formatTime(c.timeMs)}</span>
           </li>
         {/each}

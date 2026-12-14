@@ -1,0 +1,121 @@
+/* Changes toolbar */
+.changes-pane {
+  outline: none;
+}
+
+.view-options {
+  position: relative;
+}
+
+.view-menu {
+  min-width: 230px;
+  overflow: auto;
+}
+
+.view-menu button {
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--radius);
+}
+
+.menu-check {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  color: var(--accent);
+}
+
+.menu-shortcut {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--fg-3);
+  font-size: 12px;
+}
+
+/* Submodule change in Changes */
+
+.submodule-change > .file-diff {
+  flex: 1;
+  min-height: 0;
+}
+
+.submodule-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.submodule-body {
+  overflow: auto;
+  gap: 18px;
+  padding: 16px 18px;
+}
+
+.submodule-body p {
+  margin: 0;
+}
+
+.submodule-move {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.submodule-commit code {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.submodule-commit.before code {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.submodule-commit.after code {
+  color: var(--added);
+  background: color-mix(in srgb, var(--added) 14%, transparent);
+}
+
+.submodule-files .file-row {
+  cursor: pointer;
+}
+
+.submodule-error {
+  padding: 16px 18px;
+}
+
+.row-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--fg-3);
+  font-size: 11px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.row-chip.conflict {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+}
+
+.row-chip.done {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+}
+
+.row-chip.pointer {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  font-family: var(--mono);
+}

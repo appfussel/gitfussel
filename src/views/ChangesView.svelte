@@ -759,7 +759,7 @@
     {/if}
     {#if e.group === "submodules"}<Icon of={SubmoduleIcon} />{:else if folder}<FolderIcon />{:else}<FileIcon path={e.file.relPath} />{/if}
     <span class="file-name kind-{e.kind}">{baseName(path)}</span>
-    {#if showDir}<span class="file-dir">{dirName(path)}</span>{/if}
+    {#if showDir}<span class="ellipsis file-dir">{dirName(path)}</span>{/if}
     {#if e.file.renamedFrom}<span class="muted small-text">← {e.file.renamedFrom}</span>{/if}
     {#if e.group === "submodules"}{@render submoduleState(e.file)}{/if}
     {#if e.group === "conflicts"}{@render conflictState(e.file)}{/if}
@@ -790,7 +790,7 @@
         <FileIcon path={items[0].file.relPath} />
       {/if}
       <span class="file-name">{label}</span>
-      <span class="file-dir">{items.length} file{items.length === 1 ? "" : "s"}</span>
+      <span class="ellipsis file-dir">{items.length} file{items.length === 1 ? "" : "s"}</span>
     </div>
     {#if isOpen}
       <ul class="list tree-children">
@@ -833,8 +833,8 @@
     <Split id="changes.commit" dir="column" initial={260} min={150} sizeSecond>
       {#snippet first()}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="changes-pane" tabindex="-1" onkeydown={onKeyDown}>
-          <div class="changes-toolbar">
+        <div class="pane changes-pane" tabindex="-1" onkeydown={onKeyDown}>
+          <div class="bar">
             <button class="icon" title="Refresh" onclick={refresh}>
               <Icon of={RefreshIcon} />
             </button>
@@ -872,7 +872,7 @@
                 </ViewMenu>
               {/if}
             </span>
-            <span class="toolbar-separator"></span>
+            <span class="bar-separator"></span>
             <button class="icon" title="Expand All" onclick={expandAll}>
               <Icon of={ExpandAllIcon} />
             </button>
@@ -910,7 +910,7 @@
     </Split>
   {/snippet}
   {#snippet second()}
-    <section class="diff-pane">
+    <section class="pane diff-pane">
       {#if selected?.group === "submodules"}
         <SubmoduleChange path={selected.path} />
       {:else if source}

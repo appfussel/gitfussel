@@ -65,7 +65,7 @@
 </script>
 
 <div bind:this={container} class="split-pane split-{dir}{className ? ` ${className}` : ''}">
-  <div class="split-child" style={sizeSecond ? undefined : fixed}>{@render first()}</div>
+  <div class="pane split-child" style={sizeSecond ? undefined : fixed}>{@render first()}</div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="split-handle"
@@ -77,5 +77,5 @@
       localStorage.removeItem(storageKey);
     }}
   ></div>
-  <div class="split-child" style={sizeSecond ? fixed : undefined}>{@render second()}</div>
+  <div class="pane split-child" style={sizeSecond ? fixed : undefined}>{@render second()}</div>
 </div>

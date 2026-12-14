@@ -78,12 +78,12 @@
 {#snippet commitRow(c: Commit)}
   <li>
     <code>{c.shortId}</code>
-    <span class="commit-preview-summary">{c.summary}</span>
+    <span class="ellipsis commit-preview-summary">{c.summary}</span>
     <span class="muted small-text">{c.author}, {formatTime(c.timeMs)}</span>
   </li>
 {/snippet}
 
-<div class="submodule-change">
+<div class="pane submodule-change">
   {#if source}
     <div class="submodule-crumbs">
       <button class="link with-icon" onclick={() => (file = null)}><Icon of={ArrowLeftIcon} size={14} /> {path}</button>
@@ -102,7 +102,7 @@
     {#if error}
       <p class="error-text submodule-error">{error}</p>
     {:else if change}
-      <div class="submodule-body">
+      <div class="pane submodule-body">
         <section class="push-section">
           <div class="push-section-head"><h3>Pointer</h3></div>
           <div class="submodule-move">
@@ -147,7 +147,7 @@
                 <li class="file-row" onclick={() => (file = f.relPath)}>
                   <FileIcon path={f.relPath} />
                   <span class="file-name kind-{kindOf(f)}">{baseName(f.relPath)}</span>
-                  <span class="file-dir">{dirName(f.relPath)}</span>
+                  <span class="ellipsis file-dir">{dirName(f.relPath)}</span>
                 </li>
               {/each}
             </ul>

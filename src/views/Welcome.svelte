@@ -110,7 +110,7 @@
         <div class="welcome-recent-head">
           <h2>Recent</h2>
           {#if recent.length > 5}
-            <label class="welcome-filter">
+            <label class="search-box welcome-filter">
               <Icon of={SearchIcon} size={14} />
               <input placeholder="Filter" bind:value={filter} onkeydown={(e) => e.key === "Escape" && (filter = "")} />
             </label>
@@ -133,7 +133,7 @@
                     {baseName(path)}
                     {#if openPaths.has(path)}<span class="welcome-repo-open">open</span>{/if}
                   </span>
-                  <span class="welcome-repo-path">{missing(path) ? `${short(path)} (not found)` : short(path)}</span>
+                  <span class="ellipsis welcome-repo-path">{missing(path) ? `${short(path)} (not found)` : short(path)}</span>
                 </span>
                 {#if head?.branch}
                   <span class="welcome-repo-branch" title={head.branch}><Icon of={BranchIcon} size={13} /><span>{head.branch}</span></span>

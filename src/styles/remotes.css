@@ -1,0 +1,83 @@
+/* Remote details */
+.remote-detail {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.remote-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 6px;
+}
+
+.remote-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.remote-head h2 svg {
+  color: var(--remote);
+}
+
+.remote-urls {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: center;
+  margin: 0;
+  padding: 4px 16px 12px;
+  font-size: 13px;
+}
+
+.remote-urls dt {
+  color: var(--fg-3);
+}
+
+.remote-urls dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+}
+
+.remote-url {
+  font-family: var(--mono);
+  font-size: 12px;
+  user-select: text;
+}
+
+.remote-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.remote-section h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-2);
+}
+
+.remote-branch-search {
+  flex: 1;
+  max-width: 320px;
+  margin-left: auto;
+}
+
+.remote-detail .entry-list {
+  flex: none;
+}

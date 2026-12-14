@@ -131,7 +131,7 @@
                 <span class="conflict-file">
                   <FileIcon path={f} />
                   <span class="file-name kind-conflicted">{baseName(f)}</span>
-                  <span class="file-dir">{dirName(f)}</span>
+                  <span class="ellipsis file-dir">{dirName(f)}</span>
                   {#if repo.conflictMarkers[f] != null}
                     {@const open = repo.conflictMarkers[f] ?? 0}
                     <span class="spacer"></span>

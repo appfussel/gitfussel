@@ -1,0 +1,292 @@
+/* Modals */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  border-radius: var(--window-radius);
+  background: rgb(0 0 0 / 0.45);
+  display: grid;
+  place-items: center;
+  z-index: 10;
+}
+
+.modal {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: min(480px, 92vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 40px var(--shadow);
+}
+
+.modal.wide {
+  width: min(820px, 94vw);
+}
+
+.modal.full {
+  width: 96vw;
+  height: 92vh;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-body {
+  padding: 12px 14px;
+  overflow: auto;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.modal-footer > button {
+  flex-shrink: 0;
+}
+
+.modal-footer > button:last-child {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.form label:not(.check),
+.form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form label > span:first-child,
+.form .field > span:first-child {
+  color: var(--fg-2);
+  font-size: 12px;
+}
+
+.dialog-text {
+  white-space: pre-wrap;
+  margin: 0;
+  color: var(--fg-2);
+}
+
+.askpass-prompt {
+  white-space: pre-wrap;
+  color: var(--fg) !important;
+}
+
+.push-dialog h3,
+.push-rejected h3,
+.viewer-history h3 {
+  font-size: 12px;
+  color: var(--fg-2);
+  margin: 10px 0 4px;
+}
+
+.viewer-main {
+  min-width: 0;
+  gap: 6px;
+  padding-right: 8px;
+}
+
+.viewer-history {
+  flex: 1;
+  overflow: auto;
+  padding-left: 8px;
+}
+
+.conflicts-dialog {
+  display: flex;
+  gap: 12px;
+  min-height: 220px;
+}
+
+.conflicts-context {
+  margin: 0 0 10px;
+}
+
+.conflicts-table {
+  flex: 1;
+  border-collapse: collapse;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+}
+
+.conflicts-table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--ctp-subtext0);
+  padding: 4px 8px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.conflicts-table td {
+  padding: 3px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.conflicts-table tr.selected td {
+  background: var(--selected);
+}
+
+.conflict-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.conflicts-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 130px;
+}
+
+.rebase-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.rebase-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.rebase-message {
+  width: 100%;
+}
+
+.rebase-message textarea {
+  width: 100%;
+}
+
+.rebase-table tr.dropped td {
+  text-decoration: line-through;
+  color: var(--fg-3);
+}
+
+/* Clean up branches */
+.cleanup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cleanup-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cleanup-group {
+  padding: 8px 12px;
+}
+
+.cleanup-group.empty {
+  border-color: var(--border);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cleanup-group-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cleanup-group-hint {
+  color: var(--fg-3);
+  font-size: 12px;
+}
+
+.cleanup-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--bg-3);
+  color: var(--fg-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.cleanup-list {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.cleanup-list label {
+  border-radius: 6px;
+}
+
+.cleanup-list label:hover {
+  background: var(--hover);
+}
+
+.cleanup-name {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.cleanup-time {
+  color: var(--fg-3);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.cleanup-empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--fg-3);
+  text-align: center;
+}
+
+.cleanup-warning {
+  margin: 0;
+  color: var(--ctp-yellow);
+  font-size: 12px;
+}
+
+.rebase-table .dropdown {
+  width: 96px;
+}
+
+.form .field .dropdown-button {
+  font-weight: 400;
+  letter-spacing: 0;
+  padding: 5px 9px;
+}

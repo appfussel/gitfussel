@@ -2644,6 +2644,11 @@ impl Repo {
         let _scope = self.execution_scope();
         ops::remote_tags(self, remote, cancel)
     }
+    /// A local tag as a remote lists it once pushed: its tag object or commit, and the commit.
+    pub fn local_tag(&self, name: &str) -> IdeResult<RemoteTag> {
+        let _scope = self.execution_scope();
+        ops::local_tag(self, name)
+    }
     pub fn tags(&self) -> IdeResult<Vec<String>> {
         let _scope = self.execution_scope();
         ops::tags(self)

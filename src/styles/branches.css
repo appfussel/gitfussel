@@ -1,0 +1,265 @@
+.entry-icon.branch {
+  color: var(--branch);
+}
+
+.entry-icon.favorite,
+button.icon.favorite {
+  color: var(--ctp-yellow);
+}
+
+.branch-section {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.branch-section button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--fg-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.branch-section button svg {
+  transition: transform 0.15s;
+}
+
+.branch-section button.closed svg {
+  transform: rotate(-90deg);
+}
+
+.branch-section-count {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--fg-3);
+}
+
+.entry-row.current .entry-text {
+  font-weight: 600;
+}
+
+.entry-author {
+  flex: none;
+  color: var(--fg-2);
+}
+
+.branch-counts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
+.branches-compare {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+
+.branches-compare .dropdown-button {
+  max-width: 180px;
+  font-weight: 400;
+}
+
+.branches-compare .dropdown-button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch-details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  padding: 14px 16px 0;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.branch-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.branch-head-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--branch);
+  background: color-mix(in srgb, var(--branch) 14%, transparent);
+}
+
+.branch-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.branch-head h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.branch-head-actions {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.ref-chip.current {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
+}
+
+.branch-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.branch-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+}
+
+.branch-stat > .branch-stat-head {
+  margin-bottom: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.branch-stat strong {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.branch-stat > span {
+  font-size: 11px;
+  color: var(--fg-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.branch-stat.warn strong {
+  color: var(--warn);
+}
+
+.branch-commits-head .segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.branch-commits-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+
+.branch-commits {
+  position: relative;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+/* The line the dots sit on. */
+.branch-commits::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  background: var(--border);
+}
+
+.branch-commits li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 4px;
+  font-size: 12px;
+  border-radius: var(--radius);
+  cursor: default;
+}
+
+.branch-commits li:hover {
+  background: var(--hover);
+}
+
+.branch-commits li.selected {
+  background: var(--selected);
+}
+
+.branch-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--outgoing);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.branch-commits.behind .branch-dot {
+  background: var(--incoming);
+}
+
+.branch-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--ctp-base);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.branch-commit-summary {
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--fg-2);
+}

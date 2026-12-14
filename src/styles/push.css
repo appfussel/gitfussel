@@ -1,0 +1,234 @@
+.push-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.push-diverged {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg));
+}
+
+.push-diverged.forced {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+}
+
+.push-diverged > span:nth-child(2) {
+  flex: 1;
+}
+
+.push-rejected p {
+  margin: 0 0 10px;
+}
+
+.commit-preview {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.commit-preview li {
+  display: flex;
+  gap: 8px;
+  padding: 3px 8px;
+}
+
+/* Push dialog */
+.push-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.push-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+
+.push-dialog .push-section-head h3 {
+  margin: 0;
+}
+
+.push-count {
+  padding: 0 7px;
+  border-radius: 10px;
+  background: var(--bg-3);
+  color: var(--fg-2);
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.push-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.push-target input {
+  width: 200px;
+  font-family: var(--mono);
+}
+
+.push-remotes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.push-remotes label {
+  padding: 9px 12px;
+}
+
+.push-remotes label > svg {
+  flex: none;
+  color: var(--fg-3);
+}
+
+.push-remote-name {
+  font-weight: 600;
+}
+
+.push-remote-url {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-3);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.push-remote-upstream {
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--fg-3);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.push-state {
+  min-width: 70px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--fg-3);
+}
+
+.push-state.ahead {
+  color: var(--outgoing);
+}
+
+.push-state.new {
+  color: var(--outgoing);
+}
+
+.push-state.diverged {
+  color: var(--warn);
+}
+
+.push-dialog .commit-preview li {
+  align-items: baseline;
+  padding: 5px 10px;
+}
+
+.commit-preview-summary {
+  flex: 1;
+  min-width: 0;
+}
+
+.push-nothing {
+  justify-content: center;
+  padding: 14px !important;
+}
+
+.push-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.push-option,
+.push-option > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.push-diverged-text {
+  flex: 1;
+}
+
+.push-submodules {
+  align-items: flex-start;
+}
+
+.push-submodules .push-diverged-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.push-submodule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Pull dialog */
+.push-state.behind {
+  color: var(--incoming);
+}
+
+.push-target .dropdown {
+  min-width: 200px;
+}
+
+.pull-hows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.pull-how {
+  align-items: flex-start;
+  padding: 10px 12px;
+}
+
+.pull-how input {
+  display: none;
+}
+
+.pull-how > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--fg-3);
+}
+
+.pull-how.on > svg {
+  color: var(--accent);
+}
+
+.pull-how-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

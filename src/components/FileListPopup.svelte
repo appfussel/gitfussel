@@ -3,7 +3,9 @@
 </script>
 
 <script lang="ts">
+  import { onMount } from "svelte";
   import { baseName, dirName } from "../lib/api";
+  import { popupOpened } from "../lib/popup";
   import FileIcon from "./FileIcon.svelte";
   import FolderIcon from "./FolderIcon.svelte";
 
@@ -24,6 +26,8 @@
 
   let root = $state<HTMLDivElement>();
 
+  onMount(() => popupOpened(() => onClose()));
+
   const folders = $derived.by(() => {
     const byDir = new Map<string, number[]>();
     files.forEach((f, i) => {
@@ -38,7 +42,7 @@
 
 <svelte:window onmousedown={(e) => root?.contains(e.target as Node) || onClose()} onkeydown={(e) => e.key === "Escape" && onClose()} />
 
-<div class="file-list-popup" bind:this={root}>
+<div class="popup file-list-popup" bind:this={root}>
   <div class="file-list-title">
     {label} <span class="muted">{count(files.length)}</span>
   </div>

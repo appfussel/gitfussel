@@ -1,5 +1,18 @@
 <script lang="ts">
+  import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
+
+  // A quick action is over before it is worth a card.
+  let running = $state<string | null>(null);
+  $effect(() => {
+    const label = app.busy;
+    if (!label) {
+      running = null;
+      return;
+    }
+    const timer = setTimeout(() => (running = label), 400);
+    return () => clearTimeout(timer);
+  });
 </script>
 
 <div class="toasts">
@@ -20,4 +33,11 @@
       <button class="icon" onclick={() => app.dismiss(t.id)} aria-label="Dismiss">×</button>
     </div>
   {/each}
+  {#if running}
+    <div class="toast busy" role="status">
+      <span class="spinner"></span>
+      <span class="toast-text">{running}…</span>
+      <button class="link" onclick={() => api.cancelOperation()}>Cancel</button>
+    </div>
+  {/if}
 </div>

@@ -575,8 +575,8 @@
 {/snippet}
 
 {#snippet center()}
-  <div class="log-center">
-    <div class="filters">
+  <div class="pane log-center">
+    <div class="bar">
       <TextFilter
         value={text}
         onChange={(v) => (text = v)}
@@ -658,7 +658,7 @@
       {@render center()}
     {/snippet}
     {#snippet second()}
-      <div class="commit-details">
+      <div class="pane commit-details">
         {#if commit}<CommitDetails {commit} search={baseQuery.content ? baseQuery : null} />{:else}<EmptyState icon={CommitIcon} title="Select a commit" />{/if}
       </div>
     {/snippet}
@@ -676,7 +676,7 @@
       {/snippet}
     </Split>
   {:else}
-    <div class="side-toolbar">
+    <div class="bar side-toolbar">
       <button class="icon" title="Show Branches" onclick={() => (showBranches.value = true)}>
         <Icon of={ChevronRight} size={14} />
       </button>

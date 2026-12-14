@@ -1,0 +1,267 @@
+/* Side lists with a toolbar: stashes, tags */
+.entry-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.entry-pane .bar {
+  gap: 4px;
+  padding: 6px 10px;
+}
+
+.entry-pane .log-branches-search {
+  flex: none;
+  height: 30px;
+  margin: 10px 10px 8px;
+  padding: 0 10px;
+}
+
+.entry-pane .ref-filter {
+  gap: 6px;
+  margin: 0 10px 10px;
+}
+
+.entry-pane .ref-filter .ref-chip {
+  padding: 2px 9px;
+  border-radius: 10px;
+  line-height: 16px;
+}
+
+.entry-pane .ref-filter-clear {
+  margin-left: 2px;
+}
+
+.entry-pane .bar .check {
+  gap: 6px;
+  padding-right: 4px;
+  color: var(--fg-2);
+}
+
+.entry-list {
+  flex: 1;
+  overflow: auto;
+  outline: none;
+}
+
+.entry-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 2px;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: default;
+  user-select: none;
+}
+
+.entry-list:focus-visible .entry-row.selected {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.entry-icon {
+  display: inline-flex;
+  color: var(--fg-2);
+}
+
+.stash-message {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  user-select: text;
+}
+
+.stash-message p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  color: var(--fg-2);
+}
+
+.entry-icon.stash {
+  color: var(--stash);
+}
+
+/* Same color as the tag labels in the log. */
+.entry-icon.tag-icon {
+  color: var(--tag);
+}
+
+.entry-icon.worktree {
+  color: var(--worktree);
+}
+
+.entry-icon.remote {
+  color: var(--remote);
+}
+
+.entry-row .tag {
+  line-height: 16px;
+  margin-left: 4px;
+}
+
+.entry-path {
+  min-width: 0;
+}
+.entry-time {
+  color: var(--fg-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.entry-meta {
+  grid-column: 2 / 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+
+.entry-ref {
+  font-family: var(--mono);
+}
+
+.entry-row.remote-only .entry-text {
+  color: var(--fg-3);
+  font-style: italic;
+}
+
+.entry-row.remote-only .entry-icon.tag-icon {
+  opacity: 0.55;
+}
+
+.ref-where {
+  grid-column: 2 / 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.ref-filter {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 6px 6px;
+}
+
+.ref-filter .ref-chip {
+  height: auto;
+  min-height: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  line-height: 15px;
+  opacity: 0.6;
+}
+
+.ref-filter .ref-chip:hover {
+  opacity: 1;
+}
+
+.ref-filter .ref-chip.has {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.ref-filter .ref-chip.not {
+  opacity: 1;
+  text-decoration: line-through;
+}
+
+.ref-filter .ref-chip.unreachable {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  color: var(--danger);
+}
+
+.ref-filter-clear {
+  font-size: 11px;
+}
+
+.ref-chip {
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--remote) 55%, transparent);
+  border-radius: 8px;
+  color: var(--remote);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.ref-chip.local {
+  border-color: color-mix(in srgb, var(--branch) 55%, transparent);
+  color: var(--branch);
+}
+
+.ref-chip.differs {
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  color: var(--danger);
+}
+
+.ref-chip.merged {
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+  color: var(--success);
+}
+
+.ref-chip.gone {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+
+/* Neutral, not a state color; the dashed edge reads as "faded" while the text stays legible */
+.ref-chip.stale {
+  border: 1px dashed color-mix(in srgb, var(--fg-2) 60%, transparent);
+  background: var(--bg-3);
+  color: var(--fg-2);
+}
+
+/* Reflog */
+.reflog-undo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  font-size: 12px;
+  color: var(--fg-2);
+}
+
+.reflog-undo-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.reflog-action {
+  font-weight: 600;
+}
+
+/* Reflog actions reuse the app's colors: rewritten history warns, a reset is dangerous, branch moves take the branch color. New commits stay plain. */
+.reflog-amend,
+.reflog-rebase {
+  color: var(--warn);
+}
+
+.reflog-reset {
+  color: var(--danger);
+}
+
+.reflog-checkout,
+.reflog-merge {
+  color: var(--branch);
+}
+
+.reflog-other {
+  color: var(--fg-3);
+}
+
+.entry-row.lost .entry-text {
+  font-style: italic;
+}

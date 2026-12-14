@@ -1,0 +1,150 @@
+/* Commit box */
+.commit-box {
+  overflow: auto;
+  padding: 8px 10px;
+  gap: 6px;
+  background: var(--bg-2);
+}
+
+.commit-box textarea {
+  flex: 1;
+  resize: none;
+  min-height: 40px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.commit-subject {
+  display: flex;
+  gap: 6px;
+}
+
+.commit-subject .dropdown {
+  flex: none;
+  width: 116px;
+}
+
+.commit-subject input {
+  flex: 1;
+}
+
+.commit-ticket {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.commit-ticket span {
+  color: var(--fg-2);
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.commit-ticket input {
+  flex: 1;
+}
+
+.commit-options {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.commit-options .dropdown {
+  flex: none;
+  width: 116px;
+}
+
+.commit-options .dropdown-button {
+  padding: 2px 7px;
+  font-weight: 500;
+}
+
+.commit-options-toggle {
+  position: relative;
+  align-self: stretch;
+}
+
+.commit-options-toggle.customized::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.commit-options-panel {
+  position: fixed;
+  z-index: 30;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.commit-options-panel h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+
+.commit-options-panel h4::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.commit-options-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.commit-options-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.commit-options-hint {
+  margin: -4px 0 2px;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+
+.amend-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 1px 4px;
+  border: none;
+  background: none;
+  color: var(--ctp-mauve);
+}
+
+.amend-target span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 260px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}

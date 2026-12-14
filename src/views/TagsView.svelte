@@ -39,8 +39,8 @@
     api.remotes(id).then((r) => (remotes = r), () => (remotes = []));
   });
 
-  // Asks the remotes once when the view opens; Refresh asks again.
-  remoteTags.load(id);
+  // Shows what is known at once; asks the remotes only when that is old. Refresh always asks.
+  remoteTags.open(id);
   const onRemote = $derived(remoteTags.of(id));
 
   /** Tag name → remote name → the tag there. */
@@ -144,12 +144,14 @@
     const ok = await run(`Delete ${label(names)} on ${remotesLabel()}`, async () => {
       for (const name of names) {
         const target = Object.values(remoteByTag[name] ?? {})[0]?.target;
-        if (target) await api.deleteTagOnRemotes(id, { name, target });
+        if (!target) continue;
+        await api.deleteTagOnRemotes(id, { name, target });
+        remoteTags.deleted(id, { name, target });
       }
       return true;
     });
     picks.clear();
-    remoteTags.load(id);
+    if (!ok) remoteTags.load(id);
     if (ok) notify("success", `Deleted ${label(names)} on ${remotesLabel()}`);
   };
 
@@ -161,10 +163,9 @@
         : ((await form({ title: `Push ${label(names)}`, fields: [{ name: "remote", label: "Remote", type: "select", value: remotes[0]?.name, options: remotes.map((r) => ({ value: r.name, label: r.name })) }], confirm: "Push" }))?.remote as string | undefined);
     if (!remote) return;
     const ok = await run(`Push ${label(names)} to ${remote}`, async () => {
-      for (const name of names) await api.pushTag(id, name, remote);
+      for (const name of names) remoteTags.pushed(id, remote, await api.pushTag(id, name, remote));
       return true;
     });
-    remoteTags.load(id);
     if (ok) notify("success", `Pushed ${label(names)} to ${remote}`);
   };
 
@@ -229,13 +230,15 @@
 <Split id="tags.list" dir="row" initial={360} min={240}>
   {#snippet first()}
     <aside class="entry-pane">
-      <div class="changes-toolbar">
-        <button class="icon" title="Refresh" onclick={reload}><Icon of={RefreshIcon} /></button>
+      <div class="bar">
+        <button class="icon" title={onRemote?.loading ? "Checking remotes…" : "Refresh"} onclick={reload}>
+          {#if onRemote?.loading}<span class="spinner small"></span>{:else}<Icon of={RefreshIcon} />{/if}
+        </button>
         <button class="icon" title="New Tag…" onclick={create}><Icon of={PlusIcon} /></button>
         <button class="icon" title="Push…" disabled={!pickedLocal.length || remotes.length === 0} onclick={() => push(pickedLocal)}><Icon of={PushIcon} /></button>
         <button class="icon" title="Delete (Delete)" disabled={!pickedLocal.length} onclick={() => remove(pickedLocal)}><Icon of={TrashIcon} /></button>
       </div>
-      <label class="log-branches-search">
+      <label class="search-box log-branches-search">
         <Icon of={SearchIcon} />
         <input placeholder="Filter tags" bind:value={filter} onkeydown={(e) => e.key === "Escape" && (filter = "")} />
       </label>
@@ -243,9 +246,10 @@
         <div class="ref-filter">
           {#each [[LOCAL, "local"], ...remotes.map((r) => [r.name, r.name])] as [key, text] (key)}
             {@const want = chips[key]}
+            {@const error = key === LOCAL ? undefined : onRemote?.errors[key]}
             <button
-              class="ref-chip{key === LOCAL ? ' local' : ''}{want ? ` ${want}` : ''}"
-              title={want === "has" ? `Only tags ${key === LOCAL ? "you have locally" : `on ${text}`}; click again for the opposite` : want === "not" ? `Only tags ${key === LOCAL ? "you do not have locally" : `not on ${text}`}; click again to stop filtering` : `Show only tags ${key === LOCAL ? "you have locally" : `on ${text}`}`}
+              class="ref-chip{key === LOCAL ? ' local' : ''}{want ? ` ${want}` : ''}{error ? ' unreachable' : ''}"
+              title={error ? `Could not reach ${text}; showing what was known before\n${error}` : want === "has" ? `Only tags ${key === LOCAL ? "you have locally" : `on ${text}`}; click again for the opposite` : want === "not" ? `Only tags ${key === LOCAL ? "you do not have locally" : `not on ${text}`}; click again to stop filtering` : `Show only tags ${key === LOCAL ? "you have locally" : `on ${text}`}`}
               onclick={() => toggleChip(key)}
             >{text}</button>
           {/each}
@@ -253,13 +257,6 @@
             <button class="link ref-filter-clear" onclick={() => (chips = {})}>Clear</button>
           {/if}
         </div>
-      {/if}
-      {#if onRemote?.loading}
-        <p class="ref-remote-state">Checking remotes…</p>
-      {:else if onRemote && Object.keys(onRemote.errors).length}
-        <p class="ref-remote-state error" title={Object.entries(onRemote.errors).map(([r, e]) => `${r}: ${e}`).join("\n")}>
-          Could not reach {Object.keys(onRemote.errors).join(", ")}
-        </p>
       {/if}
       {#if all.length === 0}
         <EmptyState icon={TagIcon} title="No tags" text="Create one with New Tag, or from a commit's menu in the log." />
@@ -282,12 +279,12 @@
               oncontextmenu={(e) => menu(e, t)}
             >
               <span class="entry-icon tag-icon"><Icon of={TagIcon} /></span>
-              <span class="entry-text" title={t}>{t}</span>
+              <span class="ellipsis entry-text" title={t}>{t}</span>
               <span class="entry-time">{c ? formatTime(c.timeMs) : ""}</span>
               <span class="entry-meta">
                 {#if c}
                   <span class="entry-ref">{c.shortId}</span>
-                  <span class="entry-branch" title={c.summary}>{c.summary}</span>
+                  <span class="ellipsis entry-branch" title={c.summary}>{c.summary}</span>
                 {:else if !local.has(t)}
                   <span>Not fetched</span>
                 {/if}

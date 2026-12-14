@@ -41,6 +41,7 @@
   import { BranchIcon, ChevronDown, ChevronRight, CommitIcon, PlusIcon, SearchIcon, TagIcon, WorktreeIcon, type IconType } from "../lib/icons";
   import { recentBranches } from "../lib/recentBranches";
   import { useRepo } from "../lib/repo.svelte";
+  import { popupOpened } from "../lib/popup";
   import { shortcuts, useShortcut } from "../lib/shortcuts.svelte";
   import FolderIcon from "./FolderIcon.svelte";
   import Icon from "./Icon.svelte";
@@ -87,7 +88,9 @@
     };
     window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
+    const release = popupOpened(close);
     return () => {
+      release();
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey);
     };
@@ -185,7 +188,7 @@
     <button class="tree-row section" style:padding-left={indent(depth)} onclick={() => toggle(key)}>
       <span class="tree-chevron"><Icon of={isOpen(key) ? ChevronDown : ChevronRight} /></span>
       {#if icon}<span class="tree-icon"><Icon of={icon} /></span>{/if}
-      <span class="tree-name">{title}</span>
+      <span class="ellipsis tree-name">{title}</span>
     </button>
   {/if}
 {/snippet}
@@ -200,7 +203,7 @@
   >
     <span class="tree-chevron"></span>
     <span class={b.current ? "tree-icon current" : "tree-icon"}>{#if b.current}<Icon of={TagIcon} filled />{:else}<Icon of={BranchIcon} />{/if}</span>
-    <span class="tree-name">{name}</span>
+    <span class="ellipsis tree-name">{name}</span>
     {#if b.ahead > 0 || b.behind > 0}
       <span class="sync">
         {#if b.behind > 0}<span class="incoming">↓{b.behind}</span>{/if}
@@ -208,7 +211,7 @@
       </span>
     {/if}
     <span class="spacer"></span>
-    {#if b.upstream}<span class="tree-meta">{b.upstream}</span>{/if}
+    {#if b.upstream}<span class="ellipsis tree-meta">{b.upstream}</span>{/if}
     <Icon of={ChevronRight} />
   </button>
 {/snippet}
@@ -223,7 +226,7 @@
         <span class="tree-icon">
           <FolderIcon open={expanded} />
         </span>
-        <span class="tree-name">{folder}</span>
+        <span class="ellipsis tree-name">{folder}</span>
       </button>
       {#if expanded}{@render renderTree(child, key, depth + 1)}{/if}
     </div>
@@ -240,8 +243,8 @@
     <Icon of={ChevronDown} />
   </button>
   {#if open}
-    <div class="branch-popover">
-      <label class="popover-search">
+    <div class="popup branch-popover">
+      <label class="search popover-search">
         <Icon of={SearchIcon} />
         <!-- svelte-ignore a11y_autofocus -->
         <input autofocus placeholder="Search for branches" bind:value={filter} />
@@ -282,7 +285,7 @@
                   <span class="tree-icon">
                     <FolderIcon open={expanded} />
                   </span>
-                  <span class="tree-name">{remote}</span>
+                  <span class="ellipsis tree-name">{remote}</span>
                 </button>
                 {#if expanded}{@render renderTree(buildTree(shown.map((b) => ({ name: b.name.slice(remote.length + 1), branch: b }))), key, 2)}{/if}
               </div>
@@ -302,7 +305,7 @@
               <span class="tree-icon">
                 <Icon of={TagIcon} />
               </span>
-              <span class="tree-name">{tag}</span>
+              <span class="ellipsis tree-name">{tag}</span>
               <span class="spacer"></span>
               <Icon of={ChevronRight} />
             </button>
@@ -312,7 +315,7 @@
     </div>
   {/if}
   {#if open && sub}
-    <div class="branch-submenu" style:top="{sub.top}px" style:left="{sub.left}px">
+    <div class="popup branch-submenu" style:top="{sub.top}px" style:left="{sub.left}px">
       {#each sub.items as item, i (i)}
         {#if item === "separator"}
           <div class="menu-separator"></div>

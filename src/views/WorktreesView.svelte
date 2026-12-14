@@ -119,7 +119,7 @@
 <Split id="worktrees.list" dir="row" initial={360} min={240}>
   {#snippet first()}
     <aside class="entry-pane">
-      <div class="changes-toolbar">
+      <div class="bar">
         <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
         <button class="icon" title="New Worktree…" onclick={add}><Icon of={PlusIcon} /></button>
         <button class="icon" title="Open in New Tab (Enter)" disabled={!current || isHere(current)} onclick={() => current && onOpen(current.path)}>
@@ -148,7 +148,7 @@
               oncontextmenu={(e) => menu(e, w)}
             >
               <span class="entry-icon worktree"><Icon of={WorktreeIcon} /></span>
-              <span class="entry-text">{baseName(w.path)}</span>
+              <span class="ellipsis entry-text">{baseName(w.path)}</span>
               <span class="entry-time">
                 {#if isHere(w)}<span class="tag">this tab</span>{/if}
                 {#if w.main}<span class="tag">main</span>{/if}
@@ -158,11 +158,11 @@
               </span>
               <span class="entry-meta">
                 {#if w.branch}
-                  <span class="entry-branch"><Icon of={BranchIcon} size={12} />{w.branch}</span>
+                  <span class="ellipsis entry-branch"><Icon of={BranchIcon} size={12} />{w.branch}</span>
                 {:else if w.head}
-                  <span class="entry-branch"><Icon of={CommitIcon} size={12} />detached at <span class="entry-ref">{shortId(w.head)}</span></span>
+                  <span class="ellipsis entry-branch"><Icon of={CommitIcon} size={12} />detached at <span class="entry-ref">{shortId(w.head)}</span></span>
                 {/if}
-                <span class="entry-path">{w.path}</span>
+                <span class="ellipsis entry-path">{w.path}</span>
               </span>
             </li>
           {/each}

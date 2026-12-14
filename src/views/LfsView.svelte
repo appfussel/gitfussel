@@ -106,7 +106,7 @@
 <Split id="lfs.patterns" dir="row" initial={320} min={220}>
   {#snippet first()}
     <aside class="entry-pane">
-      <div class="changes-toolbar">
+      <div class="bar">
         <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
         <button class="icon" title="Track files with LFS…" onclick={track}><Icon of={PlusIcon} /></button>
         <span class="spacer"></span>
@@ -134,7 +134,7 @@
             {#each overview.patterns as pattern (pattern)}
               <li class="entry-row lfs-pattern" oncontextmenu={(e) => patternMenu(e, pattern)}>
                 <span class="entry-icon lfs"><Icon of={LfsIcon} /></span>
-                <span class="entry-text">{pattern}</span>
+                <span class="ellipsis entry-text">{pattern}</span>
                 <button class="icon lfs-untrack" title="Untrack…" onclick={() => untrack(pattern)}><Icon of={TrashIcon} size={14} /></button>
               </li>
             {/each}
@@ -148,14 +148,14 @@
       {#if pointers}
         <div class="reflog-undo">
           <Icon of={DownloadIcon} />
-          <span class="reflog-undo-text">
+          <span class="ellipsis reflog-undo-text">
             {pointers} file{pointers === 1 ? " is" : "s are"} still a pointer, the content is not downloaded.
           </span>
           <button disabled={!overview?.installed} title={overview?.installed ? undefined : "Install git-lfs first"} onclick={download}>Download</button>
         </div>
       {/if}
-      <div class="changes-toolbar">
-        <label class="log-branches-search lfs-search">
+      <div class="bar">
+        <label class="search-box log-branches-search lfs-search">
           <Icon of={SearchIcon} />
           <input placeholder="Filter" bind:value={filter} onkeydown={(e) => e.key === "Escape" && (filter = "")} />
         </label>
@@ -168,12 +168,12 @@
           {#each files as f (f.path)}
             <li class="entry-row lfs-file" title={f.path} oncontextmenu={(e) => fileMenu(e, f.path, f.pointer)}>
               <span class="entry-icon lfs"><Icon of={LfsIcon} /></span>
-              <span class="entry-text">{baseName(f.path)}</span>
+              <span class="ellipsis entry-text">{baseName(f.path)}</span>
               <span class="entry-time">
                 {#if f.pointer}<span class="ref-chip gone" title="Only the pointer is checked out; Download fetches the content">pointer</span>{/if}
                 {formatSize(f.size)}
               </span>
-              <span class="entry-meta"><span class="entry-path">{f.path}</span></span>
+              <span class="entry-meta"><span class="ellipsis entry-path">{f.path}</span></span>
             </li>
           {/each}
         </ul>

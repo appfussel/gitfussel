@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
+  import { popupOpened } from "../lib/popup";
 
   /** A small menu below its button; closes on a click elsewhere or Escape. */
   let { onClose, children, align = "left" }: { onClose: () => void; children: Snippet; align?: "left" | "right" } = $props();
@@ -7,6 +8,8 @@
   let ref = $state<HTMLUListElement>();
   /** Fixed to the window below the button, so a pane with hidden overflow does not cut it off. */
   let place = $state<{ top: number; left?: number; right?: number } | null>(null);
+
+  onMount(() => popupOpened(() => onClose()));
 
   $effect(() => {
     const button = ref?.parentElement?.getBoundingClientRect();
@@ -21,7 +24,7 @@
 <svelte:window onmousedown={(e) => ref?.parentElement?.contains(e.target as Node) || onClose()} onkeydown={(e) => e.key === "Escape" && onClose()} />
 
 <ul
-  class="view-menu"
+  class="popup menu view-menu"
   bind:this={ref}
   style:top={place ? `${place.top}px` : null}
   style:left={place?.left !== undefined ? `${place.left}px` : null}

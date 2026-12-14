@@ -172,7 +172,7 @@
     <span class="tree-icon">
       <FolderIcon open={expanded} />
     </span>
-    <span class="tree-name">{name}</span>
+    <span class="ellipsis tree-name">{name}</span>
   </button>
 {/snippet}
 
@@ -199,12 +199,12 @@
         <Icon of={BranchIcon} />
       </span>
     {/if}
-    <span class="tree-name">{label}</span>
+    <span class="ellipsis tree-name">{label}</span>
     {#if b.behind > 0}
-      <span class="sync-in" title="{b.behind} incoming">↙{b.behind}</span>
+      <span class="tree-sync incoming" title="{b.behind} incoming">↙{b.behind}</span>
     {/if}
     {#if b.ahead > 0}
-      <span class="sync-out" title="{b.ahead} outgoing">↗{b.ahead}</span>
+      <span class="tree-sync outgoing" title="{b.ahead} outgoing">↗{b.ahead}</span>
     {/if}
   </button>
 {/snippet}
@@ -223,12 +223,12 @@
 {#snippet section(key: string, title: string)}
   <button class="tree-row section" style={indent(0)} onclick={() => toggle(key)}>
     <span class="tree-chevron"><Icon of={isOpen(key) ? ChevronDown : ChevronRight} /></span>
-    <span class="tree-name">{title}</span>
+    <span class="ellipsis tree-name">{title}</span>
   </button>
 {/snippet}
 
 <div class="log-branches">
-  <div class="side-toolbar">
+  <div class="bar side-toolbar">
     <button class="icon" title="Hide Branches" onclick={onHide}>
       <Icon of={ChevronLeft} size={14} />
     </button>
@@ -255,7 +255,7 @@
     <button class="icon{selectedBranch && isFavorite(selectedBranch) ? ' active' : ''}" title="Mark/Unmark as Favorite" disabled={!selectedBranch} onclick={toggleFavorite}>
       <Icon of={StarIcon} />
     </button>
-    <span class="side-toolbar-separator"></span>
+    <span class="bar-separator"></span>
     <button class="icon" title="Expand All" onclick={() => (collapsed.value = [])}>
       <Icon of={ExpandAllIcon} />
     </button>
@@ -264,7 +264,7 @@
     </button>
   </div>
   <div class="log-branches-main">
-    <label class="log-branches-search">
+    <label class="search-box log-branches-search">
       <Icon of={SearchIcon} />
       <input placeholder="Branch or tag" bind:value={search} onkeydown={(e) => e.key === "Escape" && (search = "")} />
     </label>
@@ -272,7 +272,7 @@
       {#if !needle}
         <button class="tree-row leaf{filter === 'HEAD' ? ' filtered selected' : ''}" style={indent(0)} onclick={() => onFilter("HEAD")}>
           <span class="tree-chevron"></span>
-          <span class="tree-name">HEAD (Current Branch)</span>
+          <span class="ellipsis tree-name">HEAD (Current Branch)</span>
         </button>
       {/if}
       {#if local.length > 0 || !needle}{@render section("local", "Local")}{/if}
@@ -301,7 +301,7 @@
             <span class="tree-icon">
               <Icon of={TagIcon} />
             </span>
-            <span class="tree-name">{tag}</span>
+            <span class="ellipsis tree-name">{tag}</span>
           </button>
         {/each}
       {/if}

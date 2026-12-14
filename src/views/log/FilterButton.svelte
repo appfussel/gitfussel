@@ -6,6 +6,7 @@
 <script lang="ts">
   import Icon from "../../components/Icon.svelte";
   import { ChevronDown, CloseIcon, SearchIcon } from "../../lib/icons";
+  import { popupOpened } from "../../lib/popup";
 
   /** `Label ▾`, or `Label: value ×` when set; opens a searchable list of options. */
   let {
@@ -48,7 +49,9 @@
     const key = (e: KeyboardEvent) => e.key === "Escape" && (open = false);
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", key);
+    const release = popupOpened(() => (open = false));
     return () => {
+      release();
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", key);
     };
@@ -87,9 +90,9 @@
     </button>
   {/if}
   {#if open}
-    <div class="filter-popup" style:top="{place.top}px" style:left="{place.left}px" style:max-height="{Math.min(window.innerHeight * 0.6, window.innerHeight - place.top - 8)}px">
+    <div class="popup menu filter-popup" style:top="{place.top}px" style:left="{place.left}px" style:max-height="{Math.min(window.innerHeight * 0.6, window.innerHeight - place.top - 8)}px">
       {#if searchable || custom}
-        <label class="popover-search">
+        <label class="search popover-search">
           <Icon of={SearchIcon} />
           <!-- svelte-ignore a11y_autofocus -->
           <input
@@ -112,7 +115,7 @@
         {/if}
         {#each groups as [group, items], i (`${group ?? ""}${i}`)}
           <li>
-            {#if group}<div class="filter-group">{group}</div>{/if}
+            {#if group}<div class="menu-label">{group}</div>{/if}
             <ul>
               {#each items as o (o.value)}
                 <li class:divided={o.divider} class:has-action={!!o.action}>

@@ -13,7 +13,7 @@
 {#if menu}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <ul
-    class="context-menu"
+    class="popup menu context-menu"
     style:left="{Math.min(menu.x, window.innerWidth - 240)}px"
     style:top="{Math.max(4, Math.min(menu.y, window.innerHeight - height - 4))}px"
     style:max-height={menu.maxHeight ? `${menu.maxHeight}px` : null}

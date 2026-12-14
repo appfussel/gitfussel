@@ -189,7 +189,7 @@
     <span class="tree-chevron"></span>
     <FileIcon path={f.path} />
     <span class="file-name kind-{f.kind}">{baseName(f.path)}</span>
-    {#if showDir}<span class="file-dir">{f.path.slice(0, -baseName(f.path).length - 1)}</span>{/if}
+    {#if showDir}<span class="ellipsis file-dir">{f.path.slice(0, -baseName(f.path).length - 1)}</span>{/if}
   </li>
 {/snippet}
 
@@ -214,7 +214,7 @@
   {#snippet first()}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="log-files" tabindex="-1" role="region" aria-label="Changed files" onkeydown={onKeyDown}>
-      <div class="changes-toolbar">
+      <div class="bar">
         <button class="icon" title="Show Diff (Ctrl+D)" disabled={!file} onclick={() => file && (diff = file)}>
           <Icon of={DiffIcon} />
         </button>

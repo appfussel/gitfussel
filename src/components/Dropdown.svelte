@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string">
   import { ChevronDown } from "../lib/icons";
+  import { popupOpened } from "../lib/popup";
   import Icon from "./Icon.svelte";
 
   /** A styled replacement for <select>; WebKitGTK draws native selects in the system theme. */
@@ -32,7 +33,11 @@
     const close = (e: MouseEvent) => root?.contains(e.target as Node) || (open = false);
     window.addEventListener("mousedown", close);
     window.addEventListener("blur", () => (open = false), { once: true });
-    return () => window.removeEventListener("mousedown", close);
+    const release = popupOpened(() => (open = false));
+    return () => {
+      window.removeEventListener("mousedown", close);
+      release();
+    };
   });
 
   // The list is fixed so scrolling parents do not clip it; it opens to the side with more room.
@@ -89,7 +94,7 @@
   </button>
   {#if open}
     <ul
-      class="dropdown-list"
+      class="popup menu dropdown-list"
       role="listbox"
       style:left="{place.left}px"
       style:min-width="{place.minWidth}px"

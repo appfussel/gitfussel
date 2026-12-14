@@ -5,6 +5,7 @@
   import DialogHost from "./components/DialogHost.svelte";
   import Icon from "./components/Icon.svelte";
   import TabBar from "./components/TabBar.svelte";
+  import WindowControls from "./components/WindowControls.svelte";
   import Toasts from "./components/Toasts.svelte";
   import AskpassDialog from "./dialogs/AskpassDialog.svelte";
   import TrustDialog from "./dialogs/TrustDialog.svelte";
@@ -18,6 +19,10 @@
   import RepoWindow from "./views/RepoWindow.svelte";
   import SettingsView from "./views/SettingsView.svelte";
   import Welcome from "./views/Welcome.svelte";
+
+  /** Drops the window's own edge and round corners while it fills the screen. */
+  let maximized = $state(false);
+  $effect(() => void document.documentElement.classList.toggle("maximized", maximized));
 
   onMount(() => {
     tabs.restore();
@@ -92,7 +97,10 @@
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onmousedown={() => ((lastShift = 0), (shiftAlone = false))} />
 
 <div class="app-window">
-  <TabBar />
+  <header class="window-bar" data-tauri-drag-region="deep">
+    <TabBar />
+    <WindowControls bind:maximized />
+  </header>
   {#each tabs.list as tab (tab.key)}
     <div class="window-page" hidden={tab !== tabs.active || tabs.settings}>
       {#if !tab.repo}

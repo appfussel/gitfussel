@@ -144,7 +144,7 @@
 <Split id="submodules.list" dir="row" initial={420} min={260}>
   {#snippet first()}
     <aside class="entry-pane">
-      <div class="changes-toolbar">
+      <div class="bar">
         <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
         <button class="icon" title="Add Submodule…" onclick={add}><Icon of={PlusIcon} /></button>
         <button class="icon" title="Update: check out the recorded commit, clone if needed" disabled={!picked.length} onclick={() => update(picked, false)}>
@@ -181,18 +181,18 @@
               oncontextmenu={(e) => menu(e, s)}
             >
               <span class="entry-icon submodule"><Icon of={SubmoduleIcon} /></span>
-              <span class="entry-text">{baseName(s.path)}</span>
+              <span class="ellipsis entry-text">{baseName(s.path)}</span>
               <span class="entry-time">
                 <span class="ref-chip submodule-{st.kind}" title={st.why}>{st.text}</span>
                 {#if s.changes}<span class="ref-chip submodule-changes" title="Files changed inside its checkout">{s.changes} changed</span>{/if}
               </span>
               <span class="entry-meta">
                 {#if s.checkedOutBranch}
-                  <span class="entry-branch"><Icon of={BranchIcon} size={12} />{s.checkedOutBranch}</span>
+                  <span class="ellipsis entry-branch"><Icon of={BranchIcon} size={12} />{s.checkedOutBranch}</span>
                 {:else if s.current}
-                  <span class="entry-branch"><Icon of={CommitIcon} size={12} />detached at <span class="entry-ref">{shortId(s.current)}</span></span>
+                  <span class="ellipsis entry-branch"><Icon of={CommitIcon} size={12} />detached at <span class="entry-ref">{shortId(s.current)}</span></span>
                 {/if}
-                <span class="entry-path">{s.path}</span>
+                <span class="ellipsis entry-path">{s.path}</span>
               </span>
             </li>
           {/each}

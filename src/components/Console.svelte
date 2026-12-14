@@ -10,7 +10,7 @@
   });
 </script>
 
-<section class="console">
+<section class="pane console">
   <header class="panel-header">
     <span>Console</span>
     <span class="spacer"></span>

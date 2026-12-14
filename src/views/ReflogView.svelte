@@ -165,7 +165,7 @@
 <Split id="reflog.list" dir="row" initial={480} min={300}>
   {#snippet first()}
     <aside class="entry-pane">
-      <div class="changes-toolbar">
+      <div class="bar">
         <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
         <button
           class="icon"
@@ -187,13 +187,13 @@
       {#if undo}
         <div class="reflog-undo">
           <Icon of={UndoIcon} />
-          <span class="reflog-undo-text">
+          <span class="ellipsis reflog-undo-text">
             Last step: <strong>{undo.what}</strong>. Before it, HEAD was at <span class="entry-ref">{shortId(undo.target.commit)}</span>.
           </span>
           <button onclick={() => restore(undo.target)}>Undo…</button>
         </div>
       {/if}
-      <label class="log-branches-search">
+      <label class="search-box log-branches-search">
         <Icon of={SearchIcon} />
         <input placeholder="Filter" bind:value={filter} onkeydown={(e) => e.key === "Escape" && (filter = "")} />
       </label>
@@ -215,7 +215,7 @@
               oncontextmenu={(ev) => menu(ev, e)}
             >
               <span class="entry-icon reflog-{l.kind}"><Icon of={l.icon} /></span>
-              <span class="entry-text" title={e.message}>{e.message || e.action}</span>
+              <span class="ellipsis entry-text" title={e.message}>{e.message || e.action}</span>
               <span class="entry-time">{formatTime(e.timeMs)}</span>
               <span class="entry-meta">
                 <span class="reflog-action reflog-{l.kind}">{e.action}</span>
