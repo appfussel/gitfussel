@@ -203,6 +203,10 @@ export const commands = {
 	logError: (message: string) => __TAURI_INVOKE<void>("log_error", { message }),
 	/**  The folder with the log files, for "Show Log Folder". */
 	logFolder: () => __TAURI_INVOKE<string>("log_folder"),
+	/**  Whether the UI should report its calls and a heartbeat (see `trace_frontend`). */
+	traceEnabled: () => __TAURI_INVOKE<boolean>("trace_enabled"),
+	/**  A line of the UI's trace: its heartbeat with the calls since the last one, or a step of the start. */
+	traceFrontend: (line: string) => __TAURI_INVOKE<void>("trace_frontend", { line }),
 	/**  A PNG, JPEG or SVG file as a data URL, for a repository's avatar. */
 	readImage: (path: string) => __TAURI_INVOKE<string>("read_image", { path }),
 };

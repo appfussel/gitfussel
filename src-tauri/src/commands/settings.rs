@@ -59,6 +59,20 @@ pub fn log_error(message: String) {
     tracing::error!(target: "frontend", "{message}");
 }
 
+/// Whether the UI should report its calls and a heartbeat (see `trace_frontend`).
+#[tauri::command]
+#[specta::specta]
+pub fn trace_enabled() -> bool {
+    crate::trace::on()
+}
+
+/// A line of the UI's trace: its heartbeat with the calls since the last one, or a step of the start.
+#[tauri::command]
+#[specta::specta]
+pub fn trace_frontend(line: String) {
+    tracing::info!(target: "frontend", "{line}");
+}
+
 /// The folder with the log files, for "Show Log Folder".
 #[tauri::command]
 #[specta::specta]
