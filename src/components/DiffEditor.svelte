@@ -77,12 +77,14 @@
 </script>
 
 <script lang="ts">
+  import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { getChunks, MergeView, presentableDiff, unifiedMergeView, type DiffConfig } from "@codemirror/merge";
   import { EditorState } from "@codemirror/state";
-  import { lineNumbers } from "@codemirror/view";
+  import { highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
   import { untrack } from "svelte";
   import { diffControls, setPicks, type DiffControls } from "./diffControls";
   import { hunkChanges } from "../lib/hunks";
+  import { syncScrollLeft } from "../lib/scrollSync";
 
   /** Two-way diff of `original` and `modified`. */
   let {
@@ -95,6 +97,7 @@
     startAt,
     navigator,
     onPosition,
+    onEdit,
   }: {
     original: string;
     modified: string;
@@ -109,6 +112,8 @@
     navigator?: { current: DiffNavigator | null };
     /** The change last jumped to (-1 for none) and the number of changes. */
     onPosition?: (index: number, count: number) => void;
+    /** Makes the new side editable; called with its text on every change. */
+    onEdit?: (text: string) => void;
   } = $props();
 
   let host: HTMLDivElement;
@@ -119,37 +124,77 @@
   const pickable = $derived(controls?.picks !== undefined);
   const revertable = $derived(controls?.onRevert !== undefined);
   const picks = $derived(controls?.picks);
+  const editing = $derived(onEdit !== undefined);
+  /** The edited text and what it was typed over, so switching the mode or folding keeps it. */
+  let draft: { path?: string; base: string; text: string } | null = null;
+
+  /** The editor shown: what it was built for, its text, and how to hand it new hunks. */
+  type Live = { key: string; hunks: boolean; text: () => string; setHunks: (hunks: DiffControls["hunks"]) => void; destroy: () => void };
+  let live: Live | null = null;
 
   // Rebuilt only when what it shows changes, not for equal values handed down again by a refresh.
-  const shown = $derived(JSON.stringify({ original, modified, mode, path, hunks, collapse, pickable, revertable }));
+  const shown = $derived(JSON.stringify({ original, modified, mode, path, hunks, collapse, pickable, revertable, editing }));
   $effect(() => {
     void shown;
-    return untrack(() => build(original, modified, mode, path, hunks, collapse, revertable));
+    untrack(() => {
+      const key = JSON.stringify({ original, mode, path, collapse, pickable, revertable, editing });
+      // The file read again after typing in it: only the hunks are new, the editor stays.
+      if (live && live.key === key && live.hunks === !!hunks && live.text() === modified) {
+        if (hunks) live.setHunks(hunks);
+        return;
+      }
+      live?.destroy();
+      if (!editing || draft?.path !== path || draft?.base !== modified) draft = null;
+      live = { key, hunks: !!hunks, ...build(original, modified, draft?.text ?? modified, mode, path, hunks, collapse, revertable, editing) };
+    });
+  });
+  $effect(() => () => {
+    live?.destroy();
+    live = null;
   });
 
   function build(
     original: string,
     modified: string,
+    text: string,
     mode: DiffMode,
     path: string | undefined,
     hunks: DiffControls["hunks"] | undefined,
     collapse: boolean,
     revertable: boolean,
+    editing: boolean,
   ) {
     const parent = host;
     const language = new Compartment();
-    const extensions = [...base, language.of([]), EditorState.readOnly.of(true), EditorView.editable.of(false)];
+    const readOnly = [EditorState.readOnly.of(true), EditorView.editable.of(false)];
+    const extensions = [...base, language.of([]), ...readOnly];
+    const editable = [
+      ...base,
+      language.of([]),
+      history(),
+      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+      highlightActiveLine(),
+      EditorView.updateListener.of((u) => {
+        if (!u.docChanged) return;
+        const typed = u.state.doc.toString();
+        draft = { path, base: modified, text: typed };
+        onEdit?.(typed);
+      }),
+    ];
+    const newSide = editing ? editable : extensions;
     // Show the backend's hunks, so the blocks match what a partial commit refers to.
     const diffConfig: DiffConfig | undefined = hunks && {
       override: (a, b) => (a === original && b === modified ? hunkChanges(a, b, hunks) : presentableDiff(a, b)),
     };
-    const forward: DiffControls | undefined = hunks && {
+    const forwardOf = (hunks: DiffControls["hunks"]): DiffControls => ({
       hunks,
       picks: controls?.picks,
       onToggleHunk: (i) => controls?.onToggleHunk(i),
       onToggleLine: (i, side, offset) => controls?.onToggleLine(i, side, offset),
       onRevert: revertable ? (i) => controls?.onRevert?.(i) : undefined,
-    };
+    });
+    const forward = hunks && forwardOf(hunks);
+    const gutters = { a: new Compartment(), b: new Compartment() };
     const folding = collapse ? { margin: 3, minSize: 6 } : undefined;
     let alive = true;
     const keep = (scroller: HTMLElement) => (kept = { path, mode, top: scroller.scrollTop, left: scroller.scrollLeft });
@@ -163,9 +208,12 @@
     };
     // Changes are counted on the new side, which both modes show.
     const navigate = (target: EditorView) => {
-      const chunks = getChunks(target.state)?.chunks ?? [];
+      const chunksOf = () => getChunks(target.state)?.chunks ?? [];
+      const chunks = chunksOf();
       let index = -1;
       const go = (i: number) => {
+        // Read again, since edits move the changes.
+        const chunks = chunksOf();
         if (i < 0 || i >= chunks.length) return false;
         index = i;
         const pos = Math.min(chunks[i].fromB, target.state.doc.length);
@@ -180,31 +228,41 @@
     };
     if (mode === "split") {
       const view = new MergeView({
-        a: { doc: original, extensions: [...(forward ? [diffControls("a", forward)] : [lineNumbers()]), ...extensions] },
-        b: { doc: modified, extensions: [...(forward ? [diffControls("b", forward)] : [lineNumbers()]), ...extensions] },
+        a: { doc: original, extensions: [gutters.a.of(forward ? diffControls("a", forward) : lineNumbers()), ...extensions] },
+        b: { doc: text, extensions: [gutters.b.of(forward ? diffControls("b", forward) : lineNumbers()), ...newSide] },
         parent,
         collapseUnchanged: folding,
         gutter: true,
         diffConfig,
       });
       views = [view.a, view.b];
+      const unsync = syncScrollLeft([view.a.scrollDOM, view.b.scrollDOM]);
       navigate(view.b);
       restore(view.dom);
       loadLanguage(path, language, () => (alive ? [view.a, view.b] : []));
-      return () => {
-        keep(view.dom);
-        alive = false;
-        views = [];
-        view.destroy();
+      return {
+        text: () => view.b.state.doc.toString(),
+        setHunks: (hunks: DiffControls["hunks"]) => {
+          const next = forwardOf(hunks);
+          view.a.dispatch({ effects: gutters.a.reconfigure(diffControls("a", next)) });
+          view.b.dispatch({ effects: gutters.b.reconfigure(diffControls("b", next)) });
+        },
+        destroy: () => {
+          keep(view.dom);
+          unsync();
+          alive = false;
+          views = [];
+          view.destroy();
+        },
       };
     }
     const view = new EditorView({
       parent,
       state: EditorState.create({
-        doc: modified,
+        doc: text,
         extensions: [
           lineNumbers(),
-          ...extensions,
+          ...newSide,
           unifiedMergeView({ original, mergeControls: false, collapseUnchanged: folding, diffConfig }),
         ],
       }),
@@ -212,10 +270,15 @@
     navigate(view);
     restore(view.scrollDOM);
     loadLanguage(path, language, () => (alive ? [view] : []));
-    return () => {
-      keep(view.scrollDOM);
-      alive = false;
-      view.destroy();
+    return {
+      text: () => view.state.doc.toString(),
+      // Without gutter controls, the hunks only shape the diff, which follows the typing anyway.
+      setHunks: () => {},
+      destroy: () => {
+        keep(view.scrollDOM);
+        alive = false;
+        view.destroy();
+      },
     };
   }
 
