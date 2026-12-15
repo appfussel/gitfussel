@@ -44,6 +44,7 @@
   import EmptyState from "../components/EmptyState.svelte";
   import GraphCell from "../components/GraphCell.svelte";
   import Icon from "../components/Icon.svelte";
+  import RefreshButton from "../components/RefreshButton.svelte";
   import MenuLabel from "../components/MenuLabel.svelte";
   import MenuToggle from "../components/MenuToggle.svelte";
   import Split from "../components/Split.svelte";
@@ -66,7 +67,6 @@
     InteractiveRebaseIcon,
     NewBranchIcon,
     PatchIcon,
-    RefreshIcon,
     ResetIcon,
     RevertIcon,
     SortIcon,
@@ -615,9 +615,7 @@
         {/if}
       </span>
       <span class="spacer"></span>
-      <button class="icon" title="Refresh" onclick={refresh}>
-        <Icon of={RefreshIcon} />
-      </button>
+      <RefreshButton onclick={refresh} />
       <button
         class="icon"
         title="Cherry-Pick"

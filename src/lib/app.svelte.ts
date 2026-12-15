@@ -21,6 +21,9 @@ class AppState {
   toasts = $state<Toast[]>([]);
   consoleLines = $state<ConsoleLine[]>([]);
   busy = $state<string | null>(null);
+  /** How far the busy action is, when it works through a list in parts. */
+  progress = $state<{ done: number; total: number } | null>(null);
+  #cancelled = false;
 
   /** Loads the settings and starts listening to backend output. */
   start() {
@@ -57,6 +60,8 @@ class AppState {
    */
   run = async <T>(label: string, action: () => Promise<T>, options?: RunOptions): Promise<T | undefined> => {
     this.busy = label;
+    this.progress = null;
+    this.#cancelled = false;
     this.log("action", label);
     try {
       return await action();
@@ -68,7 +73,26 @@ class AppState {
       return undefined;
     } finally {
       this.busy = null;
+      this.progress = null;
     }
+  };
+
+  /**
+   * Runs `action` on `items` in parts of `size`, showing how far it got; inside `run`, so a long
+   * list keeps the window responsive and can be cancelled between two parts.
+   */
+  inParts = async <T>(items: T[], size: number, action: (part: T[]) => Promise<unknown>) => {
+    for (let done = 0; done < items.length; done += size) {
+      if (this.#cancelled) throw new Error("Cancelled");
+      if (items.length > size) this.progress = { done, total: items.length };
+      await action(items.slice(done, done + size));
+    }
+  };
+
+  /** Stops the running git operation, or a list worked through in parts after the current part. */
+  cancel = () => {
+    this.#cancelled = true;
+    api.cancelOperation();
   };
 
   saveSettings = async (s: Settings) => {

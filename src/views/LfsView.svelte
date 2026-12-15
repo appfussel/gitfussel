@@ -16,13 +16,14 @@
 <script lang="ts">
   import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
+  import RefreshButton from "../components/RefreshButton.svelte";
   import Split from "../components/Split.svelte";
   import { api, baseName, errorMessage, type LfsOverview } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { contextMenu } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
-  import { CopyIcon, DownloadIcon, LfsIcon, PlusIcon, RefreshIcon, SearchIcon, TrashIcon } from "../lib/icons";
+  import { CopyIcon, DownloadIcon, LfsIcon, PlusIcon, SearchIcon, TrashIcon } from "../lib/icons";
   import { inRepo, openItems } from "../lib/open";
   import { usePalette } from "../lib/palette.svelte";
   import { useRepo } from "../lib/repo.svelte";
@@ -107,7 +108,7 @@
   {#snippet first()}
     <aside class="entry-pane">
       <div class="bar">
-        <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
+        <RefreshButton onclick={refresh} />
         <button class="icon" title="Track files with LFS…" onclick={track}><Icon of={PlusIcon} /></button>
         <span class="spacer"></span>
         <span class="muted small-text">.gitattributes</span>

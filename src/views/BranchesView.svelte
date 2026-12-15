@@ -12,6 +12,7 @@
   import Dropdown from "../components/Dropdown.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
+  import RefreshButton from "../components/RefreshButton.svelte";
   import Split from "../components/Split.svelte";
   import { api, formatTime, logQuery, type Branch, type Commit, type Remote } from "../lib/api";
   import { app } from "../lib/app.svelte";
@@ -19,7 +20,7 @@
   import { contextMenu, unless } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
-  import { BranchIcon, ChevronDown, CleanUpIcon, RemoteIcon, CopyIcon, LogIcon, NewBranchIcon, RefreshIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
+  import { BranchIcon, ChevronDown, CleanUpIcon, RemoteIcon, CopyIcon, LogIcon, NewBranchIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
   import { Picks } from "../lib/picks.svelte";
   import { useRepo } from "../lib/repo.svelte";
   import { stored } from "../lib/stored.svelte";
@@ -476,7 +477,7 @@
   {#snippet first()}
     <aside class="entry-pane">
       <div class="bar">
-        <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
+        <RefreshButton onclick={refresh} />
         <button class="icon" title="New Branch…" onclick={() => flows.newBranch(repo.info?.head ?? "HEAD")}><Icon of={NewBranchIcon} /></button>
         <button class="icon" title={cannotDelete(picked) ? `Delete\n${cannotDelete(picked)}` : "Delete… (Delete)"} disabled={!picked.length || !!cannotDelete(picked)} onclick={() => remove(picked)}>
           <Icon of={TrashIcon} />

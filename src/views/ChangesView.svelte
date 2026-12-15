@@ -17,6 +17,10 @@
   const ORDER: Group[] = ["conflicts", "staged", "unstaged", "untracked", "submodules", "ignored"];
   /** Groups whose files can be checked for the commit. */
   const checkable = (g: Group) => g !== "conflicts" && g !== "ignored";
+  /** Rows added per frame, so a long list comes in bit by bit instead of freezing the window. */
+  const ROWS_PER_FRAME = 300;
+  /** Paths per git call when staging, unstaging or rolling back many files, for the progress. */
+  const PATHS_PER_PART = 1000;
 
   /** Extension of a path in lower case (`d.ts` stays `ts`); `/` for folders, empty without one. */
   function fileType(path: string): string {
@@ -85,6 +89,7 @@
   import FileIcon from "../components/FileIcon.svelte";
   import FolderIcon from "../components/FolderIcon.svelte";
   import Icon from "../components/Icon.svelte";
+  import RefreshButton from "../components/RefreshButton.svelte";
   import MenuLabel from "../components/MenuLabel.svelte";
   import MenuToggle from "../components/MenuToggle.svelte";
   import Modal from "../components/Modal.svelte";
@@ -121,7 +126,6 @@
     OpenTabIcon,
     PatchIcon,
     PlusIcon,
-    RefreshIcon,
     RollbackIcon,
     StashIcon,
     SubmoduleIcon,
@@ -193,8 +197,9 @@
     const sub = submoduleAt.get(file.relPath);
     return !sub || file.staged !== null || (sub.current !== null && sub.current !== sub.recorded);
   };
+  const statusAt = $derived(new Map(repo.status.map((f) => [f.relPath, f])));
   const committable = (path: string) => {
-    const file = repo.status.find((f) => f.relPath === path);
+    const file = statusAt.get(path);
     return !file || recordable(file);
   };
 
@@ -221,6 +226,51 @@
     }
     for (const file of ignored) out.ignored.push({ group: "ignored", file, kind: "ignored" });
     return out;
+  });
+
+  // How many rows are shown so far; it grows every frame until all are there.
+  let shown = $state(ROWS_PER_FRAME);
+  const rowCount = $derived(ORDER.reduce((n, g) => n + (collapsed.has(g) ? 0 : groups[g].length), 0));
+  $effect(() => {
+    if (shown >= rowCount) return;
+    const frame = requestAnimationFrame(() => (shown += ROWS_PER_FRAME));
+    return () => cancelAnimationFrame(frame);
+  });
+  /** The first `shown` rows of the open groups, in the order they are listed. */
+  const visible = $derived.by(() => {
+    let left = shown;
+    const out = {} as Record<Group, Entry[]>;
+    for (const g of ORDER) {
+      out[g] = left > 0 ? groups[g].slice(0, left) : [];
+      if (!collapsed.has(g)) left -= groups[g].length;
+    }
+    return out;
+  });
+  // Many changed files at once (staging all of them, say) come in bit by bit again. Before the
+  // DOM update, or the whole list would be drawn once first.
+  let lastStatus = new Map<string, FileStatus>();
+  $effect.pre(() => {
+    const status = repo.status;
+    untrack(() => {
+      let changed = 0;
+      for (const f of status) {
+        const old = lastStatus.get(f.relPath);
+        if (!old || old.staged !== f.staged || old.unstaged !== f.unstaged) changed++;
+      }
+      if (changed > ROWS_PER_FRAME) shown = ROWS_PER_FRAME;
+      lastStatus = statusAt;
+    });
+  });
+
+  // A status read that takes a while shows a spinner instead of the refresh button.
+  let slowRead = $state(false);
+  $effect(() => {
+    if (!repo.loading) {
+      slowRead = false;
+      return;
+    }
+    const timer = setTimeout(() => (slowRead = true), 400);
+    return () => clearTimeout(timer);
   });
 
   // Tracked changes start included in the commit, unversioned files excluded; choices on
@@ -301,8 +351,8 @@
     refresh();
   };
 
-  const stage = (paths: string[]) => act(`Stage ${paths.length} file(s)`, () => api.stage(id, paths));
-  const unstage = (paths: string[]) => act(`Unstage ${paths.length} file(s)`, () => api.unstage(id, paths));
+  const stage = (paths: string[]) => act(`Stage ${paths.length} file(s)`, () => app.inParts(paths, PATHS_PER_PART, (part) => api.stage(id, part)));
+  const unstage = (paths: string[]) => act(`Unstage ${paths.length} file(s)`, () => app.inParts(paths, PATHS_PER_PART, (part) => api.unstage(id, part)));
   const operation = useOperation();
   const sides = $derived(sideLabels(operation.current?.sides));
   const acceptSide = async (paths: string[], side: "ours" | "theirs") => {
@@ -313,7 +363,7 @@
   };
   const discard = async (paths: string[]) => {
     if (await confirm("Rollback changes", `Discard all local changes in ${paths.length} file(s)? Unversioned files are deleted.`, "Rollback", true)) {
-      await act(`Rollback ${paths.length} file(s)`, () => api.discard(id, paths));
+      await act(`Rollback ${paths.length} file(s)`, () => app.inParts(paths, PATHS_PER_PART, (part) => api.discard(id, part)));
     }
   };
   const stash = async (paths: string[], untracked: boolean) => {
@@ -583,7 +633,9 @@
     const map = new Map<string, Entry[]>();
     for (const e of entries) {
       const dir = dirName(e.file.relPath.replace(/\/$/, ""));
-      map.set(dir, [...(map.get(dir) ?? []), e]);
+      const list = map.get(dir);
+      if (list) list.push(e);
+      else map.set(dir, [e]);
     }
     return [...map].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
   };
@@ -596,11 +648,11 @@
   };
 
   // Toolbar actions work on the selected rows, like the IDE's.
+  const entryAt = $derived(new Map(ORDER.flatMap((g) => groups[g].map((e) => [key(e), e] as const))));
   const selectedEntries = $derived.by((): Entry[] => {
     const keys = multi.size ? [...multi] : selected ? [`${selected.group}:${selected.path}`] : [];
     return keys.flatMap((k) => {
-      const group = k.slice(0, k.indexOf(":")) as Group;
-      const entry = groups[group]?.find((e) => key(e) === k);
+      const entry = entryAt.get(k);
       return entry ? [entry] : [];
     });
   });
@@ -820,9 +872,9 @@
 
 {#snippet entriesOf(group: Group)}
   {#if !byFileType.value}
-    {@render dirRows(group, group, groups[group])}
+    {@render dirRows(group, group, visible[group])}
   {:else}
-    {#each byType(groups[group]) as [type, items] (type)}
+    {#each byType(visible[group]) as [type, items] (type)}
       {@render bucket(group, `${group}#${type}`, type, items, true)}
     {/each}
   {/if}
@@ -835,9 +887,7 @@
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="pane changes-pane" tabindex="-1" onkeydown={onKeyDown}>
           <div class="bar">
-            <button class="icon" title="Refresh" onclick={refresh}>
-              <Icon of={RefreshIcon} />
-            </button>
+            <RefreshButton onclick={refresh} busy={slowRead} title={slowRead ? "Reading the changes…" : "Refresh"} />
             <button class="icon" title="Rollback… (Ctrl+Alt+Z)" disabled={!rollbackPaths.length} onclick={() => discard(rollbackPaths)}>
               <Icon of={RollbackIcon} />
             </button>
@@ -881,7 +931,17 @@
             </button>
           </div>
           <div class="file-groups">
-            {#if repo.status.length === 0 && ignored.length === 0}<EmptyState icon={CheckIcon} title="No local changes" text="The working tree matches the last commit." />{/if}
+            {#if !repo.loaded}
+              <div class="rows-loading"><span class="spinner"></span>Reading the changes…</div>
+            {:else if repo.status.length === 0 && ignored.length === 0}
+              <EmptyState icon={CheckIcon} title="No local changes" text="The working tree matches the last commit." />
+            {:else if shown < rowCount}
+              <div class="rows-loading">
+                <span class="spinner small"></span>Listing files
+                <progress max={rowCount} value={shown}></progress>
+                <span class="muted small-text">{shown} / {rowCount}</span>
+              </div>
+            {/if}
             {#each order.filter((g) => groups[g].length > 0) as g (g)}
               <section>
                 {@render groupHeader(g)}

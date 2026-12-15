@@ -13,6 +13,7 @@
 <script lang="ts">
   import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
+  import RefreshButton from "../components/RefreshButton.svelte";
   import Split from "../components/Split.svelte";
   import { api, baseName, shortId } from "../lib/api";
   import { app } from "../lib/app.svelte";
@@ -145,7 +146,7 @@
   {#snippet first()}
     <aside class="entry-pane">
       <div class="bar">
-        <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
+        <RefreshButton onclick={refresh} />
         <button class="icon" title="Add Submodule…" onclick={add}><Icon of={PlusIcon} /></button>
         <button class="icon" title="Update: check out the recorded commit, clone if needed" disabled={!picked.length} onclick={() => update(picked, false)}>
           <Icon of={UpdateIcon} />

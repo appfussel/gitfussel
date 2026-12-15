@@ -1,13 +1,14 @@
 <script lang="ts">
   import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
+  import RefreshButton from "../components/RefreshButton.svelte";
   import Split from "../components/Split.svelte";
   import { api, formatTime, logQuery, type Branch, type Commit, type Remote } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { useBranchActions } from "../lib/branchActions";
   import { contextMenu, type MenuItem } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
-  import { BranchIcon, ChevronDown, CopyIcon, EditIcon, FetchIcon, LogIcon, PlusIcon, RefreshIcon, RemoteIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
+  import { BranchIcon, ChevronDown, CopyIcon, EditIcon, FetchIcon, LogIcon, PlusIcon, RemoteIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
   import { stored } from "../lib/stored.svelte";
   import { useRepo } from "../lib/repo.svelte";
 
@@ -172,7 +173,7 @@
   {#snippet first()}
     <aside class="entry-pane">
       <div class="bar">
-        <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
+        <RefreshButton onclick={refresh} />
         <button class="icon" title="Add Remote…" onclick={add}><Icon of={PlusIcon} /></button>
         <button class="icon" title="Fetch" disabled={!current || !!app.busy} onclick={() => current && fetch(current)}><Icon of={FetchIcon} /></button>
         <button class="icon" title="Edit… (F2)" disabled={!current} onclick={() => current && edit(current)}><Icon of={EditIcon} /></button>

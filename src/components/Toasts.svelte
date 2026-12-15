@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
 
   // A quick action is over before it is worth a card.
@@ -37,7 +36,11 @@
     <div class="toast busy" role="status">
       <span class="spinner"></span>
       <span class="toast-text">{running}…</span>
-      <button class="link" onclick={() => api.cancelOperation()}>Cancel</button>
+      {#if app.progress}
+        <progress max={app.progress.total} value={app.progress.done}></progress>
+        <span class="muted small-text">{app.progress.done} / {app.progress.total}</span>
+      {/if}
+      <button class="link" onclick={app.cancel}>Cancel</button>
     </div>
   {/if}
 </div>

@@ -3,6 +3,9 @@ import { api, errorMessage, type BisectState, type BranchInfo, type Commit, type
 import { app } from "./app.svelte";
 import type { PaletteSource } from "./palette.svelte";
 
+/** How often the shown repository reads its status. */
+const POLL_MS = 4000;
+
 export type FetchState = {
   /** When the remotes were last fetched, by hand or in the background. */
   at: number | null;
@@ -15,7 +18,13 @@ export type FetchState = {
 export class RepoState {
   readonly repo: RepoInfo;
   readonly id: string;
-  status = $state<FileStatus[]>([]);
+  /** Replaced only when it changed: a large list costs a lot to show again. */
+  status = $state.raw<FileStatus[]>([]);
+  /** Whether the status was read once; until then an empty list says nothing. */
+  loaded = $state(false);
+  /** Whether a status read is running, for a spinner when it takes long. */
+  loading = $state(false);
+  #statusKey = "";
   info = $state<BranchInfo | null>(null);
   /** Names of the remotes, so actions for several remotes show only when there are several. */
   remotes = $state<string[]>([]);
@@ -35,23 +44,42 @@ export class RepoState {
   /** Set to show the project settings, e.g. from a window tab's menu. */
   showProjectSettings = $state(false);
   #loading = false;
+  #again = false;
+  /** When the status was last read, so a tab shown again knows whether it is due. */
+  #readAt = 0;
+  /** Who waits for the next read that started after their refresh. */
+  #waiting: (() => void)[] = [];
 
   constructor(repo: RepoInfo) {
     this.repo = repo;
     this.id = repo.id;
   }
 
-  refresh = () => {
-    this.version++;
-    this.#load();
-  };
+  /** Reloads everything; resolves when the status is read again. */
+  refresh = () =>
+    new Promise<void>((resolve) => {
+      this.version++;
+      this.#waiting.push(resolve);
+      this.#load(true);
+    });
 
-  async #load() {
-    if (this.#loading) return;
+  /** `again` reads once more after a running read, which may have started before a change. */
+  async #load(again = false) {
+    if (this.#loading) {
+      this.#again ||= again;
+      return;
+    }
     this.#loading = true;
+    this.loading = true;
     try {
       const [s, i, r] = await Promise.all([api.status(this.id), api.branchInfo(this.id), api.remotes(this.id).catch(() => null)]);
-      this.status = s;
+      const key = JSON.stringify(s);
+      if (key !== this.#statusKey) {
+        this.#statusKey = key;
+        this.status = s;
+      }
+      this.loaded = true;
+      this.#readAt = Date.now();
       this.info = i;
       const names = r?.map((x) => x.name) ?? this.remotes;
       if (names.join("\n") !== this.remotes.join("\n")) this.remotes = names;
@@ -65,6 +93,13 @@ export class RepoState {
       // The next refresh tries again.
     } finally {
       this.#loading = false;
+      this.loading = false;
+      if (this.#again) {
+        this.#again = false;
+        this.#load();
+      } else {
+        for (const resolve of this.#waiting.splice(0)) resolve();
+      }
     }
   }
 
@@ -105,14 +140,19 @@ export class RepoState {
 
   /** Starts loading, polling and fetching in the background; returns the function that stops it. */
   start(): () => void {
-    this.#load();
+    // A tab shown again catches up at once when the poll is due, its views included: they did
+    // not reload while it was hidden.
+    if (Date.now() - this.#readAt >= POLL_MS) this.refresh();
     const onFocus = () => this.refresh();
     window.addEventListener("focus", onFocus);
+    // Not while an action runs: staging many files in parts would show every part on its own.
     const timer = setInterval(() => {
-      if (document.hasFocus()) this.#load();
-    }, 4000);
-    // Checked often, so a repository shown again after a while fetches soon; the settings may still be loading at first.
+      if (document.hasFocus() && !app.busy) this.#load();
+    }, POLL_MS);
+    // Checked at once, so a tab shown again fetches right away when it is due, and once more
+    // shortly after, since at the first start the settings may still be loading.
     const fetchCheck = () => this.#fetchDue() && this.#backgroundFetch();
+    fetchCheck();
     const firstFetch = setTimeout(fetchCheck, 3000);
     const fetchTimer = setInterval(fetchCheck, 30_000);
     return () => {

@@ -1,12 +1,13 @@
 <script lang="ts">
   import EmptyState from "../components/EmptyState.svelte";
   import Icon from "../components/Icon.svelte";
+  import RefreshButton from "../components/RefreshButton.svelte";
   import Split from "../components/Split.svelte";
   import { api, baseName, formatTime, logQuery, shortId, type Commit, type Worktree } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { contextMenu } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
-  import { BranchIcon, CommitIcon, CopyIcon, LogIcon, OpenFolderIcon, OpenTabIcon, PlusIcon, RefreshIcon, TrashIcon, WorktreeIcon } from "../lib/icons";
+  import { BranchIcon, CommitIcon, CopyIcon, LogIcon, OpenFolderIcon, OpenTabIcon, PlusIcon, TrashIcon, WorktreeIcon } from "../lib/icons";
   import { openItems } from "../lib/open";
   import { useRepo } from "../lib/repo.svelte";
   import CommitDetails from "./log/CommitDetails.svelte";
@@ -120,7 +121,7 @@
   {#snippet first()}
     <aside class="entry-pane">
       <div class="bar">
-        <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
+        <RefreshButton onclick={refresh} />
         <button class="icon" title="New Worktree…" onclick={add}><Icon of={PlusIcon} /></button>
         <button class="icon" title="Open in New Tab (Enter)" disabled={!current || isHere(current)} onclick={() => current && onOpen(current.path)}>
           <Icon of={OpenTabIcon} />
