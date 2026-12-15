@@ -66,14 +66,14 @@ jobs:
         env:
           LC_ALL: C
 
-  # Branches build quicker than tags: no LTO, and on macOS only for Apple Silicon. That is enough to
-  # see that it builds everywhere. The weekly run on main fills the caches for both.
+  # Branches build quicker than tags, without LTO. That is enough to see that it builds everywhere.
+  # The weekly run on main fills the caches for both.
   build:
     name: build ${{ matrix.platform }} (${{ matrix.flavor }})
     strategy:
       fail-fast: false
       matrix:
-        platform: [linux, windows, macos]
+        platform: [linux, windows]
         flavor: ${{ fromJSON(github.ref_type == 'tag' && '["release"]' || github.ref == 'refs/heads/main' && '["quick", "release"]' || '["quick"]') }}
         include:
           # The oldest supported Ubuntu, so the AppImage runs on older glibc versions too.
@@ -81,18 +81,14 @@ jobs:
             os: ubuntu-22.04
           - platform: windows
             os: windows-latest
-          - platform: macos
-            os: macos-latest
     runs-on: ${{ matrix.os }}
     env:
-      # Releases are one universal app for Apple Silicon and Intel Macs.
-      MAC_TARGET: ${{ matrix.flavor == 'release' && 'universal-apple-darwin' || 'aarch64-apple-darwin' }}
       CARGO_PROFILE_RELEASE_LTO: ${{ matrix.flavor == 'quick' && 'false' || 'thin' }}
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ matrix.flavor == 'quick' && '16' || '1' }}
     steps:
       - uses: actions/checkout@v4
 
-      # Tags also build signed update packages, which the app on Linux and macOS installs itself.
+      # Tags also build signed update packages, which the app on Linux installs itself.
       - name: Version
         shell: bash
         run: |
@@ -120,8 +116,6 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos' && matrix.flavor == 'release' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -149,22 +143,6 @@ jobs:
           mkdir -p out/gitfussel
           cp target/release/gitfussel.exe out/gitfussel/
           cd out && 7z a "gitfussel-$VERSION-windows-x64-portable.zip" gitfussel >/dev/null && rm -r gitfussel
-
-      # Not signed by Apple yet: "-" signs ad hoc, without that the app does not start at all.
-      # The dmg is for the first install, the app.tar.gz for updates.
-      - name: Build dmg
-        if: matrix.platform == 'macos'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          pnpm tauri build --target $MAC_TARGET --bundles app,dmg --config "{\"version\":\"$VERSION\",\"bundle\":{\"macOS\":{\"signingIdentity\":\"-\"}}}" $UPDATER
-          mkdir -p out
-          cp target/$MAC_TARGET/release/bundle/dmg/*.dmg "out/gitfussel-$VERSION-macos-universal.dmg"
-          if [ -n "$UPDATER" ]; then
-            cp target/$MAC_TARGET/release/bundle/macos/*.app.tar.gz "out/gitfussel-$VERSION-macos-universal.app.tar.gz"
-            cp target/$MAC_TARGET/release/bundle/macos/*.app.tar.gz.sig "out/gitfussel-$VERSION-macos-universal.app.tar.gz.sig"
-          fi
 
       - uses: actions/upload-artifact@v4
         if: github.ref_type == 'tag'
@@ -196,16 +174,12 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
           linux="gitfussel-$version-linux-x86_64.AppImage"
-          macos="gitfussel-$version-macos-universal.app.tar.gz"
           jq -n \
             --arg version "$version" \
             --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg linux_url "$base/$linux" --rawfile linux_sig "out/$linux.sig" \
-            --arg macos_url "$base/$macos" --rawfile macos_sig "out/$macos.sig" \
             '{version: $version, pub_date: $date, platforms: {
-              "linux-x86_64": {url: $linux_url, signature: $linux_sig},
-              "darwin-aarch64": {url: $macos_url, signature: $macos_sig},
-              "darwin-x86_64": {url: $macos_url, signature: $macos_sig}}}' > out/latest.json
+              "linux-x86_64": {url: $linux_url, signature: $linux_sig}}}' > out/latest.json
           rm out/*.sig
 
       # The notes for this version, from the changelog.

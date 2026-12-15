@@ -7,16 +7,11 @@ Get the latest build from [Releases](../../releases):
 
 - **Linux:** `gitfussel-<version>-linux-x86_64.AppImage`, make it executable and run it
 - **Windows:** `gitfussel-<version>-windows-x64-portable.zip`, unpack and start `gitfussel.exe`
-- **macOS:** `gitfussel-<version>-macos-universal.dmg`, drag gitfussel into Applications
 
 Git has to be installed. Windows also needs the WebView2 runtime, which comes with Windows 10 and 11.
 
-The macOS app is not signed by Apple as I am not willing to pay 100 $ per year to provide completely free software as long as it's not covered by [Steady](https://steady.page/de/appfussel) or [Patreon](https://www.patreon.com/cw/appfussel). So macOS refuses to open it at first. Either allow it under
-*System Settings → Privacy & Security → Open Anyway*, or run:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/gitfussel.app
-```
+There are no macOS builds anymore. I removed them again because the macOS runners on GitHub kept failing after waiting
+in the queue forever.
 
 ## Features
 
