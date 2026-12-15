@@ -13,7 +13,7 @@
 </script>
 
 <script lang="ts">
-  import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+  import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { Compartment, EditorState, type Extension } from "@codemirror/state";
   import { EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
   import { untrack } from "svelte";
@@ -29,6 +29,7 @@
   import { api, errorMessage, type MergeVersions } from "../lib/api";
   import { mergeChunks, mergeTexts, type MergeChunk } from "../lib/merge3";
   import { describeCommit, useOperation } from "../lib/operation.svelte";
+  import { syncScrollLeft } from "../lib/scrollSync";
   import { stored } from "../lib/stored.svelte";
   import { app } from "../lib/app.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
@@ -51,6 +52,8 @@
   const autoApply = stored("merge.autoApply", true);
   const syncScroll = stored("merge.syncScroll", true);
   let views: Views | null = null;
+  /** The result was changed, by an arrow or by typing. */
+  let touched = false;
   let oursHost = $state<HTMLDivElement>();
   let resultHost = $state<HTMLDivElement>();
   let theirsHost = $state<HTMLDivElement>();
@@ -104,16 +107,17 @@
       resultExtensions(meta, init.chunks, handler),
       lineNumbers(),
       history(),
-      keymap.of([...defaultKeymap, ...historyKeymap]),
+      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       highlightActiveLine(),
       EditorView.updateListener.of((u) => {
+        if (u.docChanged) touched = true;
         const next = u.state.field(chunkField);
         const before = u.startState.field(chunkField);
         if (next === before) return;
         chunks = next;
         redraw();
         // The side panes only show what became of each change.
-        const states = (cs: ResultChunk[]) => cs.map((c) => `${c.ours}/${c.theirs}`).join();
+        const states = (cs: ResultChunk[]) => cs.map((c) => `${c.ours}/${c.theirs}/${!!c.edited}`).join();
         if (states(next) !== states(before)) for (const side of [ours, theirs]) side.dispatch({ effects: replaceChunks.of(next) });
       }),
     ]);
@@ -213,6 +217,7 @@
         scrollTo(other, mapLine(resultLine, anchors(side === "ours" ? "theirs" : "ours", false)), fraction);
       }
     };
+    const unsync = syncScrollLeft([ours.scrollDOM, result.scrollDOM, theirs.scrollDOM], () => syncScroll.value);
     const listeners = [ours, result, theirs].map((v) => {
       const listener = follow(v);
       v.scrollDOM.addEventListener("scroll", listener);
@@ -226,6 +231,7 @@
     return () => {
       alive = false;
       listeners.forEach((off) => off());
+      unsync();
       resize.disconnect();
       cancelAnimationFrame(frame);
       views = null;
@@ -237,7 +243,7 @@
 
   const open = $derived(chunks.map((c, i) => (isResolved(c) ? -1 : i)).filter((i) => i >= 0));
   // Once one side of a conflict is taken, what is left is a plain change.
-  const conflicts = $derived(chunks.filter((c, i) => c.ours === "open" && c.theirs === "open" && views?.meta[i]?.conflict).length);
+  const conflicts = $derived(chunks.filter((c, i) => !c.edited && c.ours === "open" && c.theirs === "open" && views?.meta[i]?.conflict).length);
   const simple = $derived(open.filter((i) => !views?.meta[i]?.conflict));
   const next = $derived(open.find((i) => i > current));
   const previous = $derived([...open].reverse().find((i) => i < current));
@@ -262,6 +268,18 @@
     if (ok) onClose();
   };
 
+  // Escape, the backdrop, × and Cancel would throw away a result worked on.
+  let closing = false;
+  const close = async () => {
+    if (closing) return;
+    closing = true;
+    try {
+      if (!touched || (await confirm("Discard the result?", `Your changes to the merge result of ${path} will be lost.`, "Discard", true))) onClose();
+    } finally {
+      closing = false;
+    }
+  };
+
   const step = $derived(describeCommit(operation.current));
   const status = $derived(
     open.length === 0
@@ -270,12 +288,12 @@
   );
 </script>
 
-<Modal title={`Merge Revisions for ${path}`} {onClose} wide="full">
+<Modal title={`Merge Revisions for ${path}`} onClose={close} wide="full">
   {#snippet footer()}
     <button onclick={() => accept("ours")}>Accept Yours</button>
     <button onclick={() => accept("theirs")}>Accept Theirs</button>
     <span class="spacer"></span>
-    <button onclick={onClose}>Cancel</button>
+    <button onclick={close}>Cancel</button>
     <button class="primary" onclick={apply} disabled={!textual}>Apply</button>
   {/snippet}
   {#if error}<p class="error-text">{error}</p>{/if}
@@ -315,7 +333,7 @@
         <span class="spacer"></span>
         <span class="merge-status{open.length === 0 ? ' done' : conflicts > 0 ? ' conflicts' : ''}">{status}</span>
       </div>
-      <Split id="merge.yours" dir="row" initial={420} min={200} class="merge-columns">
+      <Split id="merge.left" dir="row" ratio initial={1 / 3} min={200} class="merge-columns">
         {#snippet first()}
           <section>
             <h4>Changes from {labels.yours}</h4>
@@ -323,10 +341,10 @@
           </section>
         {/snippet}
         {#snippet second()}
-          <Split id="merge.theirs" dir="row" initial={420} min={200} sizeSecond>
+          <Split id="merge.middle" dir="row" ratio initial={1 / 2} min={200}>
             {#snippet first()}
               <section>
-                <h4>Result</h4>
+                <h4>Result <span class="muted merge-hint">· editable, typed changes count as resolved</span></h4>
                 <div class="merge-result">
                   <svg class="merge-connector" bind:this={leftBands}></svg>
                   <div class="pane editor merge-editor" bind:this={resultHost}></div>

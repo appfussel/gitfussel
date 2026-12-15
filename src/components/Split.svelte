@@ -4,6 +4,7 @@
   /**
    * Two panes with a draggable divider. One pane has a size in pixels (remembered under `id`),
    * the other takes the rest: the first pane by default, the second with `sizeSecond`.
+   * With `ratio`, the size is that share of the whole instead, so both panes grow with the window.
    */
   let {
     id,
@@ -12,16 +13,19 @@
     min = 120,
     max = 4000,
     sizeSecond = false,
+    ratio = false,
     class: className,
     first,
     second,
   }: {
     id: string;
     dir: "row" | "column";
+    /** Pixels, or the share of the whole with `ratio`. */
     initial: number;
     min?: number;
     max?: number;
     sizeSecond?: boolean;
+    ratio?: boolean;
     class?: string;
     first: Snippet;
     second: Snippet;
@@ -30,7 +34,7 @@
   const storageKey = $derived(`split:${id}`);
   const storedSize = () => {
     const stored = Number(localStorage.getItem(storageKey));
-    return Number.isFinite(stored) && stored > 0 ? stored : initial;
+    return Number.isFinite(stored) && stored > 0 && (!ratio || stored < 1) ? stored : initial;
   };
   let size = $state(storedSize());
   let container: HTMLDivElement;
@@ -47,7 +51,8 @@
       const pos = (dir === "row" ? ev.clientX : ev.clientY) - start;
       const wanted = sizeSecond ? total - pos : pos;
       // Leave the other pane at least `min` too.
-      size = Math.round(Math.max(min, Math.min(max, total - min, wanted)));
+      const px = Math.max(min, Math.min(max, total - min, wanted));
+      size = ratio ? px / total : Math.round(px);
     };
     const up = () => {
       handle.removeEventListener("pointermove", move);
@@ -61,7 +66,9 @@
     handle.addEventListener("pointercancel", up);
   }
 
-  const fixed = $derived(`flex: 0 0 ${size}px; ${dir === "row" ? "width" : "height"}: ${size}px`);
+  const fixed = $derived(
+    ratio ? `flex: 0 0 ${size * 100}%; ${dir === "row" ? "width" : "height"}: ${size * 100}%` : `flex: 0 0 ${size}px; ${dir === "row" ? "width" : "height"}: ${size}px`,
+  );
 </script>
 
 <div bind:this={container} class="split-pane split-{dir}{className ? ` ${className}` : ''}">
