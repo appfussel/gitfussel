@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0
+
+- updates: on Linux and macOS gitfussel installs a new release by itself at start and offers to restart, on Windows
+  it shows a link to the download. Can be turned off, and checked by hand in the settings
+- force push for tags, to replace a tag on the remote that points at another commit
+- your own version of a changed or new file can be edited right in the Changes view, it is saved while you type
+- three-way merge: the result in the middle can be edited, typed changes count as resolved, and the arrows add a side
+  instead of replacing what you typed
+- three-way merge: all three columns grow with the window and can be resized
+- horizontal scrolling is in sync in the diff and in the three-way merge
+- minimize, maximize and close stay clickable while a dialog is open
+- log files: errors and crashes go to one file per day, kept for a week. Settings → Logs opens the folder
+- `--trace` or `GITFUSSEL_TRACE=1` writes what the UI and the backend do to the log, to find hangs
+
 ## 1.2.1
 
 - own window frame instead of the one from the system, with round corners
