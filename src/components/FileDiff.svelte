@@ -47,6 +47,8 @@
     right: string;
     /** For local changes: the file as on disk and its hunks against HEAD. */
     local?: { head: string | null; current: string | null; hunks: LineHunk[] };
+    /** The working tree file as on disk, for files that can be edited here. */
+    disk?: string;
   };
 
   type Images = { before: string | null; after: string | null; left: string; right: string };
@@ -84,10 +86,13 @@
           left: lc.head === null ? "" : "HEAD",
           right: lc.current === null ? "Deleted" : "Working tree",
           local: lc,
+          disk: lc.current ?? undefined,
         };
       }
-      case "untracked":
-        return { original: "", modified: (await api.worktreeFile(id, s.path)) ?? "", left: "", right: "Working tree" };
+      case "untracked": {
+        const disk = await api.worktreeFile(id, s.path);
+        return { original: "", modified: normalizeEol(disk ?? ""), left: "", right: "Working tree", disk: disk ?? undefined };
+      }
       case "conflict":
         return {
           original: (await api.fileAt(id, s.path, "HEAD")) ?? "",
@@ -174,7 +179,7 @@
   const sourceKey = $derived(JSON.stringify(source));
   $effect(() => {
     const id = repo.id;
-    void sourceKey;
+    const key = sourceKey;
     void repo.version;
     let alive = true;
     untrack(() => {
@@ -191,7 +196,8 @@
       images = null;
       load(id, source).then(
         // An unchanged file keeps its texts, so the editor is not rebuilt on every refresh.
-        (t) => alive && JSON.stringify(t) !== JSON.stringify(texts) && (texts = t),
+        // While it is typed in, the editor already shows the newer text.
+        (t) => alive && takesLoad(key, t) && JSON.stringify(t) !== JSON.stringify(texts) && (texts = t),
         (e) => alive && (error = errorMessage(e)),
       );
     });
@@ -311,6 +317,78 @@
       : undefined,
   );
 
+  /** Typing in the working tree side: what was last written, and the text waiting to be written. */
+  type Edit = { id: string; path: string; key: string; written: string; crlf: boolean; pending: string | null; writing: boolean; timer: number; saving: Promise<void> };
+  let edit: Edit | null = null;
+  const canEdit = $derived(!image && texts?.disk !== undefined && (source.kind === "local" || source.kind === "untracked"));
+
+  /** Whether a file read now may replace the editor: not while typed text is unsaved or is read back older. */
+  const takesLoad = (key: string, t: Texts) => {
+    const e = edit;
+    if (!e || e.key !== key) return true;
+    if (e.pending !== null || e.writing || t.disk !== e.written) return false;
+    edit = null;
+    return true;
+  };
+
+  // Writes are queued, so each one expects what the one before it wrote.
+  const save = (e: Edit) => {
+    clearTimeout(e.timer);
+    e.timer = 0;
+    e.saving = e.saving.then(async () => {
+      if (e.pending === null) return;
+      const content = e.crlf ? e.pending.replace(/\n/g, "\r\n") : e.pending;
+      e.pending = null;
+      if (content === e.written) return;
+      e.writing = true;
+      try {
+        await api.writeWorktreeFile(e.id, e.path, e.written, content);
+        e.written = content;
+      } catch (err) {
+        notify("error", `Saving ${baseName(e.path)} failed: ${errorMessage(err)}`);
+        // The file on disk wins; it is shown again on the refresh.
+        if (edit === e) edit = null;
+      } finally {
+        e.writing = false;
+      }
+      if (e.pending === null) repo.refresh();
+    });
+    return e.saving;
+  };
+
+  const onEdit = (text: string) => {
+    if (texts?.disk === undefined) return;
+    if (!edit || edit.key !== sourceKey) {
+      const disk = texts.disk;
+      edit = { id: repo.id, path: source.path, key: sourceKey, written: disk, crlf: disk.includes("\r\n"), pending: null, writing: false, timer: 0, saving: Promise.resolve() };
+    }
+    const e = edit;
+    e.pending = text;
+    clearTimeout(e.timer);
+    e.timer = window.setTimeout(() => save(e), 400);
+  };
+
+  // Another file, or the view closing: what was typed is saved right away.
+  $effect(() => {
+    const key = sourceKey;
+    untrack(() => {
+      if (edit && edit.key !== key) {
+        void save(edit);
+        edit = null;
+      }
+    });
+  });
+  $effect(() => () => {
+    if (edit) void save(edit);
+    edit = null;
+  });
+
+  const onEditKey = (e: KeyboardEvent) => {
+    if (!edit || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "s") return;
+    e.preventDefault();
+    void save(edit);
+  };
+
   const resolve = (path: string) => dialogs.show(MergeDialog, (close) => ({ path, onClose: () => close() })).then(repo.refresh);
 </script>
 
@@ -319,7 +397,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="pane file-diff" onkeydown={onKeyDown}>
+<div class="pane file-diff" onkeydown={(e) => (onKeyDown(e), onEditKey(e))}>
   <header class="panel-header">
     <div class="bar diff-nav">
       {#if !noEditor}
@@ -400,6 +478,7 @@
       {mode}
       path={source.path}
       controls={mode === "split" ? controls : undefined}
+      onEdit={canEdit ? onEdit : undefined}
       {collapse}
       {startAt}
       {navigator}

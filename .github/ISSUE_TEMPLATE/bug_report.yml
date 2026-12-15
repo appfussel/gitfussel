@@ -14,6 +14,17 @@ body:
     attributes:
       label: How can I reproduce it?
       description: Steps, the error message, the output of the Console, whatever helps.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The latest log file, from *Settings → Logs → Show Log Folder*. Especially after a crash.
+        Check it first: it can contain paths and remote URLs of your repositories.
+        - Linux: `~/.local/share/de.appfussel.gitfussel/logs`
+        - Windows: `%LOCALAPPDATA%\de.appfussel.gitfussel\logs`
+        - macOS: `~/Library/Logs/de.appfussel.gitfussel`
+      render: text
   - type: input
     id: version
     attributes:

@@ -168,8 +168,8 @@ export const commands = {
 	deleteTag: (id: string, name: string) => __TAURI_INVOKE<DeletedTag>("delete_tag", { id, name }),
 	deleteTagOnRemotes: (id: string, deleted: DeletedTag) => __TAURI_INVOKE<null>("delete_tag_on_remotes", { id, deleted }),
 	remoteTags: (id: string, remote: string) => __TAURI_INVOKE<RemoteTag[]>("remote_tags", { id, remote }),
-	/**  Returns the tag as the remote now has it. */
-	pushTag: (id: string, name: string, remote: string) => __TAURI_INVOKE<RemoteTag>("push_tag", { id, name, remote }),
+	/**  Returns the tag as the remote now has it. With `force` it replaces a tag that points elsewhere there. */
+	pushTag: (id: string, name: string, remote: string, force: boolean) => __TAURI_INVOKE<RemoteTag>("push_tag", { id, name, remote, force }),
 	addWorktree: (id: string, path: string, commitish: string, newBranch: string | null) => __TAURI_INVOKE<null>("add_worktree", { id, path, commitish, newBranch }),
 	removeWorktree: (id: string, path: string, force: boolean) => __TAURI_INVOKE<null>("remove_worktree", { id, path, force }),
 	mergeSides: (id: string) => __TAURI_INVOKE<MergeSides>("merge_sides", { id }),
@@ -199,6 +199,14 @@ export const commands = {
 	saveSettings: (settings: Settings) => __TAURI_INVOKE<void>("save_settings", { settings }),
 	/**  Version of the configured git, e.g. `2.47.1`. */
 	gitVersion: () => __TAURI_INVOKE<string>("git_version"),
+	/**  Writes an error of the UI to the log file, next to the backend's own. */
+	logError: (message: string) => __TAURI_INVOKE<void>("log_error", { message }),
+	/**  The folder with the log files, for "Show Log Folder". */
+	logFolder: () => __TAURI_INVOKE<string>("log_folder"),
+	/**  Whether the UI should report its calls and a heartbeat (see `trace_frontend`). */
+	traceEnabled: () => __TAURI_INVOKE<boolean>("trace_enabled"),
+	/**  A line of the UI's trace: its heartbeat with the calls since the last one, or a step of the start. */
+	traceFrontend: (line: string) => __TAURI_INVOKE<void>("trace_frontend", { line }),
 	/**  A PNG, JPEG or SVG file as a data URL, for a repository's avatar. */
 	readImage: (path: string) => __TAURI_INVOKE<string>("read_image", { path }),
 };
@@ -1069,6 +1077,8 @@ export type Settings = {
 	myIdentities?: string[],
 	/**  Command that opens files, e.g. `code` or `idea`; empty opens them with the system's default app. */
 	editor?: string,
+	/**  Looks for a newer release at start; installs it where the app can replace itself, otherwise links to it. */
+	checkForUpdates?: boolean,
 };
 
 export type Stash = Stash_Serialize | Stash_Deserialize;

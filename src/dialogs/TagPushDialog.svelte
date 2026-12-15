@@ -6,7 +6,7 @@
   import { RemoteIcon, TagIcon } from "../lib/icons";
   import { stored } from "../lib/stored.svelte";
 
-  /** Push tags to one or more remotes; closes with the picked remotes, or null. */
+  /** Push tags to one or more remotes; closes with the picked remotes and whether to force, or null. */
   let {
     id,
     names,
@@ -22,7 +22,7 @@
     remotes: Remote[];
     /** Tag name → remote name → the tag there, from the remote tag cache. */
     onRemote: Record<string, Record<string, RemoteTag>>;
-    onClose: (picked: string[] | null) => void;
+    onClose: (result: { picked: string[]; force: boolean } | null) => void;
   } = $props();
 
   /** The remotes tags were pushed to last time in this repository. */
@@ -32,6 +32,7 @@
     return remembered.length ? remembered : remotes.slice(0, 1).map((r) => r.name);
   });
   let picked = $state<string[]>(initial);
+  let force = $state(false);
 
   const toggle = (remote: string) =>
     (picked = picked.includes(remote) ? picked.filter((r) => r !== remote) : remotes.map((r) => r.name).filter((n) => n === remote || picked.includes(n)));
@@ -60,11 +61,11 @@
 
   const push = () => {
     lastPicked.value = [...picked];
-    onClose([...picked]);
+    onClose({ picked: [...picked], force });
   };
 
   const title = $derived(names.length === 1 ? `Push tag ${names[0]}` : `Push ${names.length} tags`);
-  const pushLabel = $derived(`Push${picked.length > 1 ? ` to ${picked.length} remotes` : picked.length === 1 ? ` to ${picked[0]}` : ""}`);
+  const pushLabel = $derived(`${force ? "Force push" : "Push"}${picked.length > 1 ? ` to ${picked.length} remotes` : picked.length === 1 ? ` to ${picked[0]}` : ""}`);
 </script>
 
 <Modal {title} onClose={() => onClose(null)} wide>
@@ -93,11 +94,15 @@
     </section>
 
     {#if differing.length}
-      <div class="push-diverged">
+      <div class="push-diverged{force ? ' forced' : ''}">
         <span class="push-diverged-text">
           {differing.join(" and ")}
-          {differing.length === 1 ? "points" : "point"} at another commit than here. The remote keeps its tag and rejects the push; delete it there first to replace it.
+          {differing.length === 1 ? "points" : "point"} at another commit than here.
+          {force ? "The remote tag will be replaced; anyone who fetched it keeps the old one." : "The remote keeps its tag and rejects the push; force push to replace it."}
         </span>
+        {#if !force}
+          <button class="small" onclick={() => (force = true)}>Use Force Push</button>
+        {/if}
       </div>
     {/if}
 
@@ -117,10 +122,17 @@
         {/each}
       </ul>
     </section>
+
+    <section class="push-options">
+      <label class="push-option" title="Replaces a tag of the same name that points at another commit on the remote">
+        <input type="checkbox" bind:checked={force} />
+        <span>Force push</span>
+      </label>
+    </section>
   </div>
   {#snippet footer()}
     <span class="spacer"></span>
     <button onclick={() => onClose(null)}>Cancel</button>
-    <button class="primary" disabled={!picked.length} onclick={push}>{pushLabel}</button>
+    <button class={force ? "danger" : "primary"} disabled={!picked.length} onclick={push}>{pushLabel}</button>
   {/snippet}
 </Modal>

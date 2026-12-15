@@ -1,17 +1,20 @@
 import { invertedEffects } from "@codemirror/commands";
-import { RangeSet, StateEffect, StateField, type EditorState, type Extension, type Range, type Text, type TransactionSpec } from "@codemirror/state";
+import { EditorState, RangeSet, type ChangeSet, StateEffect, StateField, type Extension, type Range, type Text, type TransactionSpec } from "@codemirror/state";
 import { Decoration, EditorView, gutter, GutterMarker, gutterLineClass } from "@codemirror/view";
 import { changeKind, rangeText, type MergeChunk, type MergeTexts } from "../lib/merge3";
 
 /** What became of one side's change in a chunk; `none` when that side did not change it. */
 export type SideState = "none" | "open" | "applied" | "ignored";
 
-/** A chunk as it stands in the result: its range there and what happened to each side. */
-export type ResultChunk = { from: number; to: number; ours: SideState; theirs: SideState };
+/**
+ * A chunk as it stands in the result: its range there and what happened to each side.
+ * `edited` when its text was typed in the result; that resolves it as well.
+ */
+export type ResultChunk = { from: number; to: number; ours: SideState; theirs: SideState; edited?: boolean };
 
 export type Side = "ours" | "theirs";
 
-export const isResolved = (c: ResultChunk) => c.ours !== "open" && c.theirs !== "open";
+export const isResolved = (c: ResultChunk) => !!c.edited || (c.ours !== "open" && c.theirs !== "open");
 
 /** Called by the gutter arrows: take a side's change into the result, or drop it. */
 export type ChunkHandler = { current: (index: number, side: Side, ignore: boolean) => void };
@@ -24,16 +27,45 @@ export const setChunks = StateEffect.define<ResultChunk[]>({
   map: (value, mapping) => mapChunks(value, (pos, assoc) => mapping.mapPos(pos, assoc)),
 });
 
+/**
+ * Whether text typed at a chunk's end belongs to it: not when the chunk ends with a line break,
+ * since that end is the start of the next line.
+ */
+const endsOpen = (doc: Text, c: ResultChunk) => c.from === c.to || doc.sliceString(c.to - 1, c.to) !== "\n";
+
+/** The chunks after typing in the result. */
+const mapTyped = (chunks: ResultChunk[], doc: Text, changes: ChangeSet) =>
+  chunks.map((c) => ({ ...c, from: changes.mapPos(c.from, -1), to: changes.mapPos(c.to, endsOpen(doc, c) ? 1 : -1) }));
+
 export const chunkField = StateField.define<ResultChunk[]>({
   create: () => [],
   update(value, tr) {
     for (const e of tr.effects) if (e.is(setChunks)) return e.value;
-    return tr.docChanged ? mapChunks(value, (pos, assoc) => tr.changes.mapPos(pos, assoc)) : value;
+    return tr.docChanged ? mapTyped(value, tr.startState.doc, tr.changes) : value;
   },
 });
 
-// Undoing an arrow click brings the chunk back with the text.
+// Undoing an arrow click or an edit brings the chunk back with the text.
 const undoChunks = invertedEffects.of((tr) => (tr.effects.some((e) => e.is(setChunks)) ? [setChunks.of(tr.startState.field(chunkField))] : []));
+
+// Typing in or right at a chunk marks it as edited.
+const markEdited = EditorState.transactionExtender.of((tr) => {
+  if (!tr.docChanged || tr.isUserEvent("input.merge") || tr.isUserEvent("undo") || tr.isUserEvent("redo")) return null;
+  if (tr.effects.some((e) => e.is(setChunks))) return null;
+  const doc = tr.startState.doc;
+  const before = tr.startState.field(chunkField);
+  const touched = new Set<number>();
+  tr.changes.iterChangedRanges((fromA, toA) => {
+    before.forEach((c, i) => {
+      if (c.edited) return;
+      const inside = fromA === toA ? c.from <= fromA && (fromA < c.to || (fromA === c.to && endsOpen(doc, c))) : fromA < c.to && toA > c.from;
+      if (inside) touched.add(i);
+    });
+  });
+  if (touched.size === 0) return null;
+  const next = mapTyped(before, doc, tr.changes).map((c, i) => (touched.has(i) ? { ...c, edited: true } : c));
+  return { effects: setChunks.of(next) };
+});
 
 /** The result before anything is decided: the base, with non-conflicting changes taken in when `autoApply`. */
 export function initialResult(texts: MergeTexts, chunks: MergeChunk[], autoApply: boolean): { doc: string; chunks: ResultChunk[] } {
@@ -83,7 +115,8 @@ export function resolveChunks(state: EditorState, texts: MergeTexts, meta: Merge
     }
     const text = rangeText(texts[a.side], meta[a.index][a.side]);
     const other = a.side === "ours" ? "theirs" : "ours";
-    if (c[other] === "applied") {
+    // Next to a side already taken or to typed text, the change is added instead of replacing it.
+    if (c[other] === "applied" || c.edited) {
       const existing = state.doc.sliceString(c.from, c.to);
       changes.push({ from: c.to, insert: existing && text && !existing.endsWith("\n") ? `\n${text}` : text });
     } else changes.push({ from: c.from, to: c.to, insert: text });
@@ -220,7 +253,7 @@ export function resultExtensions(meta: MergeChunk[], initial: ResultChunk[], han
     });
     return out;
   });
-  return [chunkField.init(() => initial), undoChunks, decorations, actionGutter("ours", handler, chunkField, (_s, _i, c) => c.from)];
+  return [chunkField.init(() => initial), undoChunks, markEdited, decorations, actionGutter("ours", handler, chunkField, (_s, _i, c) => c.from)];
 }
 
 /** A read-only side pane; it follows the result's chunk states. The right one carries its arrows. */

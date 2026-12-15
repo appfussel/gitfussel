@@ -3,7 +3,7 @@ use crate::settings::Settings;
 use crate::state::AppState;
 use base64::Engine;
 use ide_core::{IdeError, IdeResult};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 #[tauri::command]
 #[specta::specta]
@@ -50,4 +50,33 @@ pub async fn read_image(path: String) -> IdeResult<String> {
         Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
     })
     .await
+}
+
+/// Writes an error of the UI to the log file, next to the backend's own.
+#[tauri::command]
+#[specta::specta]
+pub fn log_error(message: String) {
+    tracing::error!(target: "frontend", "{message}");
+}
+
+/// Whether the UI should report its calls and a heartbeat (see `trace_frontend`).
+#[tauri::command]
+#[specta::specta]
+pub fn trace_enabled() -> bool {
+    crate::trace::on()
+}
+
+/// A line of the UI's trace: its heartbeat with the calls since the last one, or a step of the start.
+#[tauri::command]
+#[specta::specta]
+pub fn trace_frontend(line: String) {
+    tracing::info!(target: "frontend", "{line}");
+}
+
+/// The folder with the log files, for "Show Log Folder".
+#[tauri::command]
+#[specta::specta]
+pub fn log_folder(app: AppHandle) -> IdeResult<String> {
+    let dir = app.path().app_log_dir().map_err(|e| IdeError::invalid(e.to_string()))?;
+    Ok(dir.to_string_lossy().into_owned())
 }

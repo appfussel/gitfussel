@@ -19,6 +19,9 @@
   align-items: center;
   gap: 2px;
   padding: 0 6px 0 2px;
+  /* Above the backdrop of dialogs, so the window can always be minimized, maximized or closed. */
+  position: relative;
+  z-index: 11;
 }
 
 .window-controls button {

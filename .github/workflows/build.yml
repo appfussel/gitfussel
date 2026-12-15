@@ -1,14 +1,17 @@
 name: Build
 
-# Pull requests and pushes to main only build. Pushes to main also fill the caches the tag
-# builds use, since a tag build cannot read caches made by another tag. Tags also publish a release.
+# Pull requests and pushes to main only check and build. Pushes to main also fill the caches the tag
+# builds use, since a tag build cannot read caches made by another tag. Tags also publish a release,
+# but only when the checks pass.
 on:
   pull_request:
     branches:
       - main
+      - "release/**"
   push:
     branches:
       - main
+      - "release/**"
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
 
@@ -20,6 +23,48 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 jobs:
+  # The same checks as in the pull request template.
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # src-tauri needs them to compile, even for clippy.
+      - name: Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: check
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm check
+
+      - run: pnpm build
+
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Some tests match git's English output.
+      - run: cargo test -p ide-vcs
+        env:
+          LC_ALL: C
+
   build:
     strategy:
       fail-fast: false
@@ -38,11 +83,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Tags also build signed update packages, which the app on Linux and macOS installs itself.
       - name: Version
         shell: bash
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+            echo '{"bundle":{"createUpdaterArtifacts":true}}' > "$RUNNER_TEMP/updater.json"
+            echo "UPDATER=--config $RUNNER_TEMP/updater.json" >> "$GITHUB_ENV"
           else
             echo "VERSION=$(node -p 'require("./src-tauri/tauri.conf.json").version')" >> "$GITHUB_ENV"
           fi
@@ -74,10 +122,14 @@ jobs:
 
       - name: Build AppImage
         if: matrix.name == 'linux'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          pnpm tauri build --bundles appimage --config "{\"version\":\"$VERSION\"}"
+          pnpm tauri build --bundles appimage --config "{\"version\":\"$VERSION\"}" $UPDATER
           mkdir -p out
           cp target/release/bundle/appimage/*.AppImage "out/gitfussel-$VERSION-linux-x86_64.AppImage"
+          if [ -n "$UPDATER" ]; then cp target/release/bundle/appimage/*.AppImage.sig "out/gitfussel-$VERSION-linux-x86_64.AppImage.sig"; fi
 
       - name: Build portable exe
         if: matrix.name == 'windows'
@@ -89,12 +141,20 @@ jobs:
           cd out && 7z a "gitfussel-$VERSION-windows-x64-portable.zip" gitfussel >/dev/null && rm -r gitfussel
 
       # Not signed by Apple yet: "-" signs ad hoc, without that the app does not start at all.
+      # The dmg is for the first install, the app.tar.gz for updates.
       - name: Build dmg
         if: matrix.name == 'macos'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          pnpm tauri build --target universal-apple-darwin --bundles dmg --config "{\"version\":\"$VERSION\",\"bundle\":{\"macOS\":{\"signingIdentity\":\"-\"}}}"
+          pnpm tauri build --target universal-apple-darwin --bundles app,dmg --config "{\"version\":\"$VERSION\",\"bundle\":{\"macOS\":{\"signingIdentity\":\"-\"}}}" $UPDATER
           mkdir -p out
           cp target/universal-apple-darwin/release/bundle/dmg/*.dmg "out/gitfussel-$VERSION-macos-universal.dmg"
+          if [ -n "$UPDATER" ]; then
+            cp target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz "out/gitfussel-$VERSION-macos-universal.app.tar.gz"
+            cp target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig "out/gitfussel-$VERSION-macos-universal.app.tar.gz.sig"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: github.ref_type == 'tag'
@@ -105,18 +165,53 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [check, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
 
+      # What the app asks for at start: the newest version and where its signed packages are.
+      - name: Update manifest
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          linux="gitfussel-$version-linux-x86_64.AppImage"
+          macos="gitfussel-$version-macos-universal.app.tar.gz"
+          jq -n \
+            --arg version "$version" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg linux_url "$base/$linux" --rawfile linux_sig "out/$linux.sig" \
+            --arg macos_url "$base/$macos" --rawfile macos_sig "out/$macos.sig" \
+            '{version: $version, pub_date: $date, platforms: {
+              "linux-x86_64": {url: $linux_url, signature: $linux_sig},
+              "darwin-aarch64": {url: $macos_url, signature: $macos_sig},
+              "darwin-x86_64": {url: $macos_url, signature: $macos_sig}}}' > out/latest.json
+          rm out/*.sig
+
+      # The notes for this version, from the changelog.
+      - name: Release notes
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            /^## / { found = ($2 == version); next }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "CHANGELOG.md has no section for ${GITHUB_REF_NAME#v}" >&2
+            exit 1
+          fi
+
       - uses: softprops/action-gh-release@v2
         with:
           name: gitfussel ${{ github.ref_name }}
           files: out/*
-          generate_release_notes: true
+          body_path: release-notes.md

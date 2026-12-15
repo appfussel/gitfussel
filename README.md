@@ -37,6 +37,9 @@ pnpm tauri dev
 
 Tests: `LC_ALL=C cargo test -p ide-vcs`
 
+New release: add the version to [CHANGELOG.md](CHANGELOG.md), then push a tag like `v1.3.0`. The GitHub action builds
+it and creates the release with the text from the changelog.
+
 ## Support
 
 If you want to support my work, you can do that on [Steady](https://steady.page/de/appfussel)

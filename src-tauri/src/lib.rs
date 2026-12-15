@@ -1,13 +1,16 @@
 pub mod askpass;
 mod commands;
 mod events;
+mod logging;
 mod settings;
 mod state;
+mod trace;
 
 use events::{AppEvent, emit};
 use state::AppState;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 use tauri::Manager;
 
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
@@ -41,11 +44,34 @@ pub fn run() {
     #[cfg(debug_assertions)]
     export_bindings(&builder);
 
+    trace::init_from_env();
+    let commands = builder.invoke_handler();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(builder.invoke_handler())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(move |invoke| {
+            if !trace::on() {
+                return commands(invoke);
+            }
+            let name = invoke.message.command().to_owned();
+            trace::called(&name);
+            let start = Instant::now();
+            let handled = commands(invoke);
+            trace::ran_inline(&name, start.elapsed());
+            handled
+        })
+        .on_page_load(|window, payload| {
+            if trace::on() {
+                tracing::info!("{} page {:?}: {}", window.label(), payload.event(), payload.url());
+            }
+        })
         .setup(move |app| {
+            logging::init(&app.path().app_log_dir()?, &app.package_info().version.to_string());
+            if trace::on() {
+                trace::start();
+            }
             let handle = app.handle().clone();
             let askpass = {
                 let handle = handle.clone();
@@ -76,6 +102,9 @@ pub fn run() {
             let config_dir = app.path().app_config_dir()?;
             let data_dir = app.path().app_data_dir()?;
             app.manage(AppState::new(&config_dir, data_dir, askpass));
+            if trace::on() {
+                tracing::info!("setup done");
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

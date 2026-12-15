@@ -2,6 +2,7 @@ use crate::events::{AppEvent, emit};
 use crate::state::AppState;
 use ide_core::{IdeError, IdeResult};
 use ide_vcs::{Repo, TextEncoding};
+use std::panic::Location;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
@@ -24,35 +25,56 @@ pub mod stash;
 pub mod submodules;
 
 /// Runs blocking repository work off the async runtime.
-pub(crate) async fn blocking<T: Send + 'static>(f: impl FnOnce() -> IdeResult<T> + Send + 'static) -> IdeResult<T> {
+#[track_caller]
+pub(crate) fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> IdeResult<T> + Send + 'static,
+) -> impl Future<Output = IdeResult<T>> {
+    blocking_at(Location::caller(), f)
+}
+
+/// [`blocking`], traced as started at `at`.
+async fn blocking_at<T: Send + 'static>(
+    at: &'static Location<'static>,
+    f: impl FnOnce() -> IdeResult<T> + Send + 'static,
+) -> IdeResult<T> {
+    let _job = crate::trace::job(at);
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| IdeError::internal(e.to_string()))?
 }
 
 /// Runs `f` with the open repository `id`, off the async runtime.
-pub(crate) async fn with_repo<T: Send + 'static>(
-    app: &AppHandle,
-    id: &str,
-    f: impl FnOnce(&Repo) -> IdeResult<T> + Send + 'static,
-) -> IdeResult<T> {
-    let repo = app.state::<AppState>().repo(id)?;
-    blocking(move || f(&repo)).await
+#[track_caller]
+pub(crate) fn with_repo<T, F>(app: &AppHandle, id: &str, f: F) -> impl Future<Output = IdeResult<T>> + use<T, F>
+where
+    T: Send + 'static,
+    F: FnOnce(&Repo) -> IdeResult<T> + Send + 'static,
+{
+    let at = Location::caller();
+    let repo = app.state::<AppState>().repo(id);
+    async move {
+        let repo = repo?;
+        blocking_at(at, move || f(&repo)).await
+    }
 }
 
 /// Runs a cancellable git operation whose progress output goes to the UI.
-pub(crate) async fn operation<T: Send + 'static>(
-    app: &AppHandle,
-    id: &str,
-    f: impl FnOnce(&Repo, &ide_core::CancellationToken, &dyn Fn(String)) -> IdeResult<T> + Send + 'static,
-) -> IdeResult<T> {
+#[track_caller]
+pub(crate) fn operation<T, F>(app: &AppHandle, id: &str, f: F) -> impl Future<Output = IdeResult<T>> + use<T, F>
+where
+    T: Send + 'static,
+    F: FnOnce(&Repo, &ide_core::CancellationToken, &dyn Fn(String)) -> IdeResult<T> + Send + 'static,
+{
+    let at = Location::caller();
     let state = app.state::<AppState>();
-    let repo: Arc<Repo> = state.repo(id)?;
-    let cancel = state.begin_operation();
+    let started = state.repo(id).map(|repo: Arc<Repo>| (repo, state.begin_operation()));
     let app = app.clone();
-    blocking(move || {
-        let out = |line: String| emit(&app, AppEvent::Output { line });
-        f(&repo, &cancel, &out)
-    })
-    .await
+    async move {
+        let (repo, cancel) = started?;
+        blocking_at(at, move || {
+            let out = |line: String| emit(&app, AppEvent::Output { line });
+            f(&repo, &cancel, &out)
+        })
+        .await
+    }
 }
 
 pub(crate) fn utf8() -> TextEncoding {
@@ -177,6 +199,10 @@ macro_rules! all_commands {
             crate::commands::settings::get_settings,
             crate::commands::settings::save_settings,
             crate::commands::settings::git_version,
+            crate::commands::settings::log_error,
+            crate::commands::settings::log_folder,
+            crate::commands::settings::trace_enabled,
+            crate::commands::settings::trace_frontend,
             crate::commands::settings::read_image,
         ]
     };

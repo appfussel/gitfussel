@@ -26,6 +26,8 @@ pub struct Settings {
     pub my_identities: Vec<String>,
     /// Command that opens files, e.g. `code` or `idea`; empty opens them with the system's default app.
     pub editor: String,
+    /// Looks for a newer release at start; installs it where the app can replace itself, otherwise links to it.
+    pub check_for_updates: bool,
 }
 
 /// A repository's changes to the global protected branches.
@@ -63,6 +65,7 @@ impl Default for Settings {
             repo_styles: BTreeMap::new(),
             my_identities: Vec::new(),
             editor: String::new(),
+            check_for_updates: true,
         }
     }
 }
