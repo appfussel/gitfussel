@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1
+
+- Changes view with thousands of files: the window doesn't freeze anymore, the list fills in bit by bit with a
+  progress bar, and it shows that the changes are still being read instead of "No local changes"
+- staging, unstaging and rolling back many files shows how far it is and can be cancelled
+- a tab shown again reloads and fetches right away when it is due, instead of a few seconds later, and only then
+- the Refresh buttons turn while they reload, so a click that changes nothing still shows that it worked
+- no more macOS builds and releases: the macOS runners on GitHub kept failing after waiting in the queue forever
+- builds run once per push, pull requests reuse that result and main doesn't build again after a merge
+
 ## 1.3.0
 
 - updates: on Linux and macOS gitfussel installs a new release by itself at start and offers to restart, on Windows

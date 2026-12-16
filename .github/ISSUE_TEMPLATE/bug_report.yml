@@ -23,7 +23,6 @@ body:
         Check it first: it can contain paths and remote URLs of your repositories.
         - Linux: `~/.local/share/de.appfussel.gitfussel/logs`
         - Windows: `%LOCALAPPDATA%\de.appfussel.gitfussel\logs`
-        - macOS: `~/Library/Logs/de.appfussel.gitfussel`
       render: text
   - type: input
     id: version
@@ -46,4 +45,3 @@ body:
       options:
         - Linux (AppImage)
         - Windows
-        - macOS

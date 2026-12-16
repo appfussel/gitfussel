@@ -1,19 +1,19 @@
 name: Build
 
-# Pull requests and pushes to main only check and build. Pushes to main also fill the caches the tag
-# builds use, since a tag build cannot read caches made by another tag. Tags also publish a release,
-# but only when the checks pass.
+# Every push to a branch is checked and built once. Pull requests show the results of their head
+# commit, so they do not run again, and merging a release into main does not run at all.
+# Only runs on main save caches: a branch can read main's caches but not those of other branches,
+# and caches saved on every branch push the ones from main out of the 10 GB limit. A weekly run on
+# main keeps them fresh. Tags also publish a release, but only when the checks pass.
 on:
-  pull_request:
-    branches:
-      - main
-      - "release/**"
   push:
-    branches:
+    branches-ignore:
       - main
-      - "release/**"
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -51,6 +51,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: pnpm install --frozen-lockfile
 
@@ -65,25 +66,29 @@ jobs:
         env:
           LC_ALL: C
 
+  # Branches build quicker than tags, without LTO. That is enough to see that it builds everywhere.
+  # The weekly run on main fills the caches for both.
   build:
+    name: build ${{ matrix.platform }} (${{ matrix.flavor }})
     strategy:
       fail-fast: false
       matrix:
+        platform: [linux, windows]
+        flavor: ${{ fromJSON(github.ref_type == 'tag' && '["release"]' || github.ref == 'refs/heads/main' && '["quick", "release"]' || '["quick"]') }}
         include:
           # The oldest supported Ubuntu, so the AppImage runs on older glibc versions too.
-          - os: ubuntu-22.04
-            name: linux
-          - os: windows-latest
-            name: windows
-          # One universal app for Apple Silicon and Intel Macs.
-          - os: macos-latest
-            name: macos
-            targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - platform: linux
+            os: ubuntu-22.04
+          - platform: windows
+            os: windows-latest
     runs-on: ${{ matrix.os }}
+    env:
+      CARGO_PROFILE_RELEASE_LTO: ${{ matrix.flavor == 'quick' && 'false' || 'thin' }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ matrix.flavor == 'quick' && '16' || '1' }}
     steps:
       - uses: actions/checkout@v4
 
-      # Tags also build signed update packages, which the app on Linux and macOS installs itself.
+      # Tags also build signed update packages, which the app on Linux installs itself.
       - name: Version
         shell: bash
         run: |
@@ -96,7 +101,7 @@ jobs:
           fi
 
       - name: Linux dependencies
-        if: matrix.name == 'linux'
+        if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf file
@@ -111,17 +116,16 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.name }}
+          key: ${{ matrix.platform }}-${{ matrix.flavor }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: pnpm install --frozen-lockfile
 
       - name: Build AppImage
-        if: matrix.name == 'linux'
+        if: matrix.platform == 'linux'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -132,7 +136,7 @@ jobs:
           if [ -n "$UPDATER" ]; then cp target/release/bundle/appimage/*.AppImage.sig "out/gitfussel-$VERSION-linux-x86_64.AppImage.sig"; fi
 
       - name: Build portable exe
-        if: matrix.name == 'windows'
+        if: matrix.platform == 'windows'
         shell: bash
         run: |
           pnpm tauri build --no-bundle --config "{\"version\":\"$VERSION\"}"
@@ -140,26 +144,10 @@ jobs:
           cp target/release/gitfussel.exe out/gitfussel/
           cd out && 7z a "gitfussel-$VERSION-windows-x64-portable.zip" gitfussel >/dev/null && rm -r gitfussel
 
-      # Not signed by Apple yet: "-" signs ad hoc, without that the app does not start at all.
-      # The dmg is for the first install, the app.tar.gz for updates.
-      - name: Build dmg
-        if: matrix.name == 'macos'
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          pnpm tauri build --target universal-apple-darwin --bundles app,dmg --config "{\"version\":\"$VERSION\",\"bundle\":{\"macOS\":{\"signingIdentity\":\"-\"}}}" $UPDATER
-          mkdir -p out
-          cp target/universal-apple-darwin/release/bundle/dmg/*.dmg "out/gitfussel-$VERSION-macos-universal.dmg"
-          if [ -n "$UPDATER" ]; then
-            cp target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz "out/gitfussel-$VERSION-macos-universal.app.tar.gz"
-            cp target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig "out/gitfussel-$VERSION-macos-universal.app.tar.gz.sig"
-          fi
-
       - uses: actions/upload-artifact@v4
         if: github.ref_type == 'tag'
         with:
-          name: gitfussel-${{ matrix.name }}
+          name: gitfussel-${{ matrix.platform }}
           path: out/*
           if-no-files-found: error
 
@@ -186,16 +174,12 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
           linux="gitfussel-$version-linux-x86_64.AppImage"
-          macos="gitfussel-$version-macos-universal.app.tar.gz"
           jq -n \
             --arg version "$version" \
             --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg linux_url "$base/$linux" --rawfile linux_sig "out/$linux.sig" \
-            --arg macos_url "$base/$macos" --rawfile macos_sig "out/$macos.sig" \
             '{version: $version, pub_date: $date, platforms: {
-              "linux-x86_64": {url: $linux_url, signature: $linux_sig},
-              "darwin-aarch64": {url: $macos_url, signature: $macos_sig},
-              "darwin-x86_64": {url: $macos_url, signature: $macos_sig}}}' > out/latest.json
+              "linux-x86_64": {url: $linux_url, signature: $linux_sig}}}' > out/latest.json
           rm out/*.sig
 
       # The notes for this version, from the changelog.

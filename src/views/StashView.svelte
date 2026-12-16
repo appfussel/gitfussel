@@ -3,12 +3,13 @@
   import EmptyState from "../components/EmptyState.svelte";
   import FileIcon from "../components/FileIcon.svelte";
   import Icon from "../components/Icon.svelte";
+  import RefreshButton from "../components/RefreshButton.svelte";
   import Split from "../components/Split.svelte";
   import { api, baseName, dirName, formatTime, type ChangedFile, type Stash } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { contextMenu } from "../lib/contextMenu.svelte";
   import { dialogs } from "../lib/dialogs.svelte";
-  import { ApplyStashIcon, BranchIcon, CopyIcon, PopStashIcon, RefreshIcon, StashIcon, TrashIcon } from "../lib/icons";
+  import { ApplyStashIcon, BranchIcon, CopyIcon, PopStashIcon, StashIcon, TrashIcon } from "../lib/icons";
   import { Picks } from "../lib/picks.svelte";
   import { useRepo } from "../lib/repo.svelte";
 
@@ -129,7 +130,7 @@
   {#snippet first()}
     <aside class="entry-pane">
       <div class="bar">
-        <button class="icon" title="Refresh" onclick={refresh}><Icon of={RefreshIcon} /></button>
+        <RefreshButton onclick={refresh} />
         <button class="icon" title="Apply" disabled={!selected} onclick={() => selected && apply(selected, false)}><Icon of={ApplyStashIcon} /></button>
         <button class="icon" title="Pop" disabled={!selected} onclick={() => selected && apply(selected, true)}><Icon of={PopStashIcon} /></button>
         <button class="icon" title="Drop… (Delete)" disabled={!picked.length} onclick={() => drop(picked)}><Icon of={TrashIcon} /></button>
