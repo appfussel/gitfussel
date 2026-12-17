@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import CommandPalette from "./components/CommandPalette.svelte";
   import ContextMenuHost from "./components/ContextMenuHost.svelte";
   import DialogHost from "./components/DialogHost.svelte";
@@ -35,9 +35,10 @@
   });
 
   // Only the shown repository loads and polls; the others catch up when they are shown again.
+  // Untracked: start reads and writes the repository's state, which would start it over and over.
   $effect(() => {
     const shown = tabs.active.state;
-    if (shown) return shown.start();
+    if (shown) return untrack(() => shown.start());
   });
 
   /** Shortcuts of the window; the others go to the shown repository. */
