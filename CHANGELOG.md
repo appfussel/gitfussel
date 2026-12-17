@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2
+
+- after a git action the app doesn't get slow anymore: the shown repository reloaded over and over, which held up
+  the next actions and the window
+- errors in the log file show their message, not only where they happened
+
 ## 1.3.1
 
 - Changes view with thousands of files: the window doesn't freeze anymore, the list fills in bit by bit with a

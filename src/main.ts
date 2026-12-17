@@ -9,11 +9,13 @@ import "./styles/index.css";
 
 initTheme();
 
+/** Message and stack of an error; the webview's stack leaves the message out. */
+const describe = (e: unknown, fallback: string) =>
+  e instanceof Error ? (e.stack ? `${e.message}\n${e.stack}` : e.message) : fallback;
+
 // Errors no toast reports still go to the log file, for bug reports.
-window.addEventListener("error", (e) => api.logError(e.error instanceof Error && e.error.stack ? e.error.stack : e.message).catch(() => {}));
-window.addEventListener("unhandledrejection", (e) =>
-  api.logError(`Unhandled: ${e.reason instanceof Error && e.reason.stack ? e.reason.stack : errorMessage(e.reason)}`).catch(() => {}),
-);
+window.addEventListener("error", (e) => api.logError(describe(e.error, e.message)).catch(() => {}));
+window.addEventListener("unhandledrejection", (e) => api.logError(`Unhandled: ${describe(e.reason, errorMessage(e.reason))}`).catch(() => {}));
 
 // The webview's own menu (Inspect, Reload) is no use here; text fields keep theirs for copy and paste.
 window.addEventListener("contextmenu", (e) => {
