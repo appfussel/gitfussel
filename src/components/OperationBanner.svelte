@@ -1,10 +1,10 @@
 <script lang="ts">
   import ConflictsDialog from "../dialogs/ConflictsDialog.svelte";
-  import Icon from "./Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import { api, shortId } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { BadIcon, BisectIcon, GoodIcon, LogIcon, SkipIcon } from "../lib/icons";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
   import { describeCommit, useOperation } from "../lib/operation.svelte";
   import { useRepo } from "../lib/repo.svelte";

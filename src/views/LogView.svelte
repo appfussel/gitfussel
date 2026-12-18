@@ -41,19 +41,19 @@
 
 <script lang="ts">
   import { save } from "@tauri-apps/plugin-dialog";
-  import EmptyState from "../components/EmptyState.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
   import GraphCell from "../components/GraphCell.svelte";
-  import Icon from "../components/Icon.svelte";
-  import RefreshButton from "../components/RefreshButton.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import RefreshButton from "uifussel/components/RefreshButton.svelte";
   import MenuLabel from "../components/MenuLabel.svelte";
   import MenuToggle from "../components/MenuToggle.svelte";
-  import Split from "../components/Split.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import ViewMenu from "../components/ViewMenu.svelte";
   import RebaseEditor from "../dialogs/RebaseEditor.svelte";
   import { api, errorMessage, logQuery, type Branch, type LogOrder, type RebaseEntry } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { contextMenu, unless, type MenuItem } from "../lib/contextMenu.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu, unless, type MenuItem } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { fixupTarget } from "../lib/autosquash";
   import { useFlows } from "../lib/flows";
   import { layoutGraph } from "../lib/graph";
@@ -80,7 +80,7 @@
     UndoIcon,
   } from "../lib/icons";
   import { useRepo } from "../lib/repo.svelte";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
   import BranchesPanel from "./log/BranchesPanel.svelte";
   import CommitDetails from "./log/CommitDetails.svelte";
   import FilterButton from "./log/FilterButton.svelte";

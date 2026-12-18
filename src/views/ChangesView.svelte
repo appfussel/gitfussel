@@ -85,15 +85,15 @@
   import { untrack } from "svelte";
   import CommitBox from "../components/CommitBox.svelte";
   import FileDiff, { type DiffSelection, type DiffSource, type FileNav } from "../components/FileDiff.svelte";
-  import EmptyState from "../components/EmptyState.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
   import FileIcon from "../components/FileIcon.svelte";
   import FolderIcon from "../components/FolderIcon.svelte";
-  import Icon from "../components/Icon.svelte";
-  import RefreshButton from "../components/RefreshButton.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import RefreshButton from "uifussel/components/RefreshButton.svelte";
   import MenuLabel from "../components/MenuLabel.svelte";
   import MenuToggle from "../components/MenuToggle.svelte";
-  import Modal from "../components/Modal.svelte";
-  import Split from "../components/Split.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import SubmoduleChange from "../components/SubmoduleChange.svelte";
   import ViewMenu from "../components/ViewMenu.svelte";
   import FileViewer from "../dialogs/FileViewer.svelte";
@@ -102,8 +102,8 @@
   import PatchPreview from "../dialogs/PatchPreview.svelte";
   import { api, dirName, shortId, type Submodule } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { contextMenu, type MenuItem } from "../lib/contextMenu.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu, type MenuItem } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
   import { partialCommit, selectionState, type FileSelection } from "../lib/hunks";
   import {
@@ -135,7 +135,7 @@
   import { useOperation } from "../lib/operation.svelte";
   import { usePalette } from "../lib/palette.svelte";
   import { useRepo } from "../lib/repo.svelte";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
 
   let { onCommitted }: { onCommitted: (commit: string) => void } = $props();
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Modal from "../components/Modal.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import CompareCommits from "./CompareCommits.svelte";
   import CompareFiles from "./CompareFiles.svelte";
   import { api, errorMessage, logQuery, type ChangedFile, type Commit } from "../lib/api";

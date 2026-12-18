@@ -4,9 +4,9 @@
 </script>
 
 <script lang="ts">
-  import Icon from "../../components/Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import { ChevronDown, CloseIcon, SearchIcon } from "../../lib/icons";
-  import { popupOpened } from "../../lib/popup";
+  import { popupOpened } from "uifussel/lib/popup";
 
   /** `Label ▾`, or `Label: value ×` when set; opens a searchable list of options. */
   let {

@@ -1,14 +1,14 @@
 <script lang="ts">
   import FileDiff, { changedFilesNav } from "../components/FileDiff.svelte";
-  import EmptyState from "../components/EmptyState.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
   import FileIcon from "../components/FileIcon.svelte";
-  import Icon from "../components/Icon.svelte";
-  import RefreshButton from "../components/RefreshButton.svelte";
-  import Split from "../components/Split.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import RefreshButton from "uifussel/components/RefreshButton.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import { api, baseName, dirName, formatTime, type ChangedFile, type Stash } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { contextMenu } from "../lib/contextMenu.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { ApplyStashIcon, BranchIcon, CopyIcon, PopStashIcon, StashIcon, TrashIcon } from "../lib/icons";
   import { Picks } from "../lib/picks.svelte";
   import { useRepo } from "../lib/repo.svelte";

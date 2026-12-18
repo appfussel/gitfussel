@@ -1,8 +1,8 @@
 import CompareBranches from "../dialogs/CompareBranches.svelte";
 import { api, type Branch, type BranchUpdate, type DeletedTag } from "./api";
 import { app } from "./app.svelte";
-import type { MenuItem } from "./contextMenu.svelte";
-import { dialogs } from "./dialogs.svelte";
+import type { MenuItem } from "uifussel/lib/contextMenu.svelte";
+import { dialogs } from "uifussel/lib/dialogs.svelte";
 import { useFlows } from "./flows";
 import { BranchIcon, CompareIcon, EditIcon, MergeIcon, NewBranchIcon, RebaseIcon, TrashIcon, UpdateIcon } from "./icons";
 import { remoteTags } from "./remoteTags.svelte";

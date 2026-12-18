@@ -13,7 +13,7 @@
   import { api, type RepoStyle } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { CheckIcon, CloseIcon, FolderIcon } from "../lib/icons";
-  import Icon from "./Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import RepoAvatar from "./RepoAvatar.svelte";
 
   /** Picture, avatar background and toolbar color of one repository; reports every change. */

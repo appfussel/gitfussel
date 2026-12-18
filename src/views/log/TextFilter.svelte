@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from "../../components/Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import { SearchIcon } from "../../lib/icons";
 
   /** The log's text filter with its regex (`.*`), match case (`Cc`) and search in changes (`±`) toggles. */

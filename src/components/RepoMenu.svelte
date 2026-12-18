@@ -3,11 +3,11 @@
   import { onMount, untrack } from "svelte";
   import { api, baseName, type RepoHead } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { BranchIcon, CloseIcon, FolderIcon, PlusIcon } from "../lib/icons";
-  import { popupOpened } from "../lib/popup";
+  import { popupOpened } from "uifussel/lib/popup";
   import { tabs, type RepoTab } from "../lib/tabs.svelte";
-  import Icon from "./Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import RepoAvatar from "./RepoAvatar.svelte";
 
   /** The project menu of a window tab: create, open, clone, or switch the tab to a recent repository. */

@@ -2,9 +2,9 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { api, errorMessage } from "./lib/api";
 import { app } from "./lib/app.svelte";
-import { initTheme } from "./lib/theme";
+import { initTheme } from "uifussel/lib/theme";
 import { startTrace, traceStep } from "./lib/trace";
-import "./catppuccin.css";
+import "uifussel/styles/index.css";
 import "./styles/index.css";
 
 initTheme();

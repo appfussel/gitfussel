@@ -4,14 +4,14 @@
   import PushDialog from "../dialogs/PushDialog.svelte";
   import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { contextMenu } from "../lib/contextMenu.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { FetchIcon, MergeIcon, PullIcon, PushIcon, WarnIcon } from "../lib/icons";
   import { usePush } from "../lib/push";
   import { useRepo } from "../lib/repo.svelte";
   import { shortcuts, useShortcut } from "../lib/shortcuts.svelte";
   import BranchMenu from "./BranchMenu.svelte";
-  import Icon from "./Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
 
   const repo = useRepo();
   const { id, refresh } = repo;
@@ -41,7 +41,6 @@
     ]);
   const merge = () => repo.info?.head && show(MergeBranchDialog, (close) => ({ onClose: () => close() }));
   const idle = (f: () => unknown) => () => !app.busy && f();
-  const color = $derived(app.styleOf(repo.repo.root)?.color);
 
   useShortcut("fetch", idle(fetch));
   useShortcut("pull", idle(pull));
@@ -81,7 +80,7 @@
   });
 </script>
 
-<header class="toolbar" class:tinted={!!color} style:--project-color={color || null}>
+<header class="toolbar">
   <BranchMenu />
   <span class="spacer"></span>
   <button class="with-icon" onclick={merge} disabled={!!app.busy || !repo.info?.head} title={tip(shortcuts.title("Merge a branch into this one", "merge"), blocked)}>

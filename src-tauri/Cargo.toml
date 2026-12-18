@@ -1,6 +1,6 @@
 [package]
 name = "gitfussel"
-description = "A small desktop Git client"
+description = "A fusselige git client."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

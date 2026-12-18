@@ -21,13 +21,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import FileIcon from "../components/FileIcon.svelte";
-  import Modal from "../components/Modal.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import MergeDialog from "./MergeDialog.svelte";
   import { api, baseName, dirName } from "../lib/api";
   import { useFlows } from "../lib/flows";
   import { describeCommit, useOperation } from "../lib/operation.svelte";
   import { app } from "../lib/app.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useRepo } from "../lib/repo.svelte";
 
   /** The conflicted files of the operation in progress, as IDEA's Conflicts dialog lists them. */

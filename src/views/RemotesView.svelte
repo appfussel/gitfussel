@@ -1,15 +1,15 @@
 <script lang="ts">
-  import EmptyState from "../components/EmptyState.svelte";
-  import Icon from "../components/Icon.svelte";
-  import RefreshButton from "../components/RefreshButton.svelte";
-  import Split from "../components/Split.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import RefreshButton from "uifussel/components/RefreshButton.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import { api, formatTime, logQuery, type Branch, type Commit, type Remote } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { useBranchActions } from "../lib/branchActions";
-  import { contextMenu, type MenuItem } from "../lib/contextMenu.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu, type MenuItem } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { BranchIcon, ChevronDown, CopyIcon, EditIcon, FetchIcon, LogIcon, PlusIcon, RemoteIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
   import { useRepo } from "../lib/repo.svelte";
 
   let { onShowLog }: { onShowLog: (commit: string) => void } = $props();

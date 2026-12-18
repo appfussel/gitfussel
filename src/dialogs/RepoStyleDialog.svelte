@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import Modal from "../components/Modal.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import RepoStyleEditor from "../components/RepoStyleEditor.svelte";
   import type { RepoStyle } from "../lib/api";
   import { app } from "../lib/app.svelte";

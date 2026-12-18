@@ -1,7 +1,6 @@
 @import "./base.css";
 @import "./components.css";
 @import "./welcome.css";
-@import "./window.css";
 @import "./remotes.css";
 @import "./layout.css";
 @import "./lists.css";
@@ -10,7 +9,6 @@
 @import "./commit.css";
 @import "./diff.css";
 @import "./log.css";
-@import "./console.css";
 @import "./dialogs.css";
 @import "./settings.css";
 @import "./push.css";
@@ -19,4 +17,3 @@
 @import "./changes.css";
 @import "./repo-style.css";
 @import "./submodules.css";
-@import "./split.css";

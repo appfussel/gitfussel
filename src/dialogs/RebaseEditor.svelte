@@ -7,8 +7,8 @@
 </script>
 
 <script lang="ts">
-  import Dropdown from "../components/Dropdown.svelte";
-  import Modal from "../components/Modal.svelte";
+  import Dropdown from "uifussel/components/Dropdown.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import { api, logQuery } from "../lib/api";
   import { useFlows } from "../lib/flows";
   import { app } from "../lib/app.svelte";

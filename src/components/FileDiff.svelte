@@ -128,7 +128,7 @@
   import ImageDiff, { isImage, type ImageDiffMode } from "./ImageDiff.svelte";
   import MarkdownPreview, { isMarkdown } from "./MarkdownPreview.svelte";
   import FileIcon from "./FileIcon.svelte";
-  import Icon from "./Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import MergeDialog from "../dialogs/MergeDialog.svelte";
   import type { DiffControls } from "./diffControls";
   import {
@@ -146,7 +146,7 @@
   import { baseName, errorMessage } from "../lib/api";
   import { freshSelection, newTexts, pickAll, pickState, revertHunk, sameHunks, type HunkPick } from "../lib/hunks";
   import { app } from "../lib/app.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useRepo } from "../lib/repo.svelte";
 
   let { source, selection, nav }: { source: DiffSource; selection?: DiffSelection; nav?: FileNav } = $props();

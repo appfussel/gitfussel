@@ -25,12 +25,18 @@ in the queue forever.
 
 ## Development
 
+The shared look and window frame come from [uifussel](https://github.com/appfussel/uifussel), installed from a tag
+like any other package. To work on both at once, check it out next to this repository and run
+`pnpm add uifussel@link:../uifussel`; point it back at a tag before committing here.
+
 ```sh
 pnpm install
 pnpm tauri dev
 ```
 
 Tests: `LC_ALL=C cargo test -p ide-vcs`
+
+After changing dependencies, run `pnpm licenses` to update `src/licenses.json`, the package list on the Info page.
 
 New release: add the version to [CHANGELOG.md](CHANGELOG.md), then push a tag like `v1.3.0`. The GitHub action builds
 it and creates the release with the text from the changelog.

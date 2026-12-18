@@ -1,8 +1,8 @@
 <script lang="ts">
   import FileDiff, { changedFilesNav } from "../components/FileDiff.svelte";
-  import EmptyState from "../components/EmptyState.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
   import FileIcon from "../components/FileIcon.svelte";
-  import Split from "../components/Split.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import { CheckIcon } from "../lib/icons";
   import { baseName, dirName, type ChangedFile } from "../lib/api";
 

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import Icon from "../components/Icon.svelte";
-  import Modal from "../components/Modal.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import { formatTime, type Commit, type Remote, type RemoteTag } from "../lib/api";
   import { RemoteIcon, TagIcon } from "../lib/icons";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
 
   /** Push tags to one or more remotes; closes with the picked remotes and whether to force, or null. */
   let {

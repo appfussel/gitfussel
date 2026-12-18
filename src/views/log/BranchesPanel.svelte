@@ -23,11 +23,11 @@
 
 <script lang="ts">
   import FolderIcon from "../../components/FolderIcon.svelte";
-  import Icon from "../../components/Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import { api } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
   import { useBranchActions } from "../../lib/branchActions";
-  import { contextMenu, type MenuItem } from "../../lib/contextMenu.svelte";
+  import { contextMenu, type MenuItem } from "uifussel/lib/contextMenu.svelte";
   import { useFlows } from "../../lib/flows";
   import {
     BranchIcon,
@@ -46,7 +46,7 @@
     CompareIcon,
   } from "../../lib/icons";
   import { useRepo } from "../../lib/repo.svelte";
-  import { stored } from "../../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
 
   /** The Log's branch tree: HEAD, local and remote branches and tags; a click filters the log. */
   let {

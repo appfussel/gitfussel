@@ -40,20 +40,20 @@
   import FileDiff, { changedFilesNav } from "../../components/FileDiff.svelte";
   import FileIcon from "../../components/FileIcon.svelte";
   import FolderIcon from "../../components/FolderIcon.svelte";
-  import Icon from "../../components/Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import MenuLabel from "../../components/MenuLabel.svelte";
   import MenuToggle from "../../components/MenuToggle.svelte";
-  import Modal from "../../components/Modal.svelte";
-  import Split from "../../components/Split.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import ViewMenu from "../../components/ViewMenu.svelte";
   import FileViewer from "../../dialogs/FileViewer.svelte";
   import { api, type Commit, type LogDetails, type LogQuery } from "../../lib/api";
-  import { contextMenu } from "../../lib/contextMenu.svelte";
-  import { dialogs } from "../../lib/dialogs.svelte";
+  import { contextMenu } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { ChevronDown, ChevronRight, CopyIcon, DiffIcon, ExpandAllIcon, EyeIcon, FoldIcon, HistoryIcon } from "../../lib/icons";
   import { inRepo, openItems } from "../../lib/open";
   import { useRepo } from "../../lib/repo.svelte";
-  import { stored } from "../../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
   import { formatLogTime } from "./time";
 
   /** `search` is the log's query while it looks for text in the changes; the files it is found in are marked. */

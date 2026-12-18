@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { baseName, dirName } from "../lib/api";
-  import { popupOpened } from "../lib/popup";
+  import { popupOpened } from "uifussel/lib/popup";
   import FileIcon from "./FileIcon.svelte";
   import FolderIcon from "./FolderIcon.svelte";
 

@@ -8,7 +8,8 @@
     "build": "svelte-check --tsconfig ./tsconfig.json && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "licenses": "node node_modules/uifussel/scripts/licenses.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
@@ -27,7 +28,8 @@
     "@tauri-apps/plugin-updater": "^2.14.1",
     "dompurify": "^3.5.1",
     "marked": "^18.4.1",
-    "svelte": "^5.60.2"
+    "svelte": "^5.60.2",
+    "uifussel": "github:appfussel/uifussel#v1.0.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
