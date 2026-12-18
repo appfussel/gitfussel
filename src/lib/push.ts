@@ -2,7 +2,7 @@ import PullDialog from "../dialogs/PullDialog.svelte";
 import PushRejectedDialog, { type PushRejection, type RejectedChoice } from "../dialogs/PushRejectedDialog.svelte";
 import { api, shortId, type IdeError, type PushReport } from "./api";
 import { app } from "./app.svelte";
-import { dialogs } from "./dialogs.svelte";
+import { dialogs } from "uifussel/lib/dialogs.svelte";
 import { useFlows } from "./flows";
 import { useRepo } from "./repo.svelte";
 

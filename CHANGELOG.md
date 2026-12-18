@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0
+
+- new look, shared with pkgfussel: theme, window frame and components now come from
+  [uifussel](https://github.com/appfussel/uifussel), so both apps look and behave the same
+- the window controls have a title bar of their own above the tabs, so the window can always be dragged
+- tabs look like a browser's: separate rounded buttons, dragged to change their order, and with "Show Icon Only" a
+  tab shrinks to its icon; one menu on right click has everything for a tab
+- the views are an icon bar at the left edge, with the number of changes as a badge and, switchable in the settings,
+  their names below the icons
+- the Console opens from the status bar at the bottom, and so do the Project Settings
+- the project's color fades from the top left corner over the toolbar and the left icon bar
+- Info page next to Settings: version, license, credits and every shipped package with its license
+- light theme: darker icons in the icon bar and lighter buttons
+
 ## 1.3.2
 
 - after a git action the app doesn't get slow anymore: the shown repository reloaded over and over, which held up

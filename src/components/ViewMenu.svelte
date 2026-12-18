@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
-  import { popupOpened } from "../lib/popup";
+  import { popupOpened } from "uifussel/lib/popup";
 
   /** A small menu below its button; closes on a click elsewhere or Escape. */
   let { onClose, children, align = "left" }: { onClose: () => void; children: Snippet; align?: "left" | "right" } = $props();

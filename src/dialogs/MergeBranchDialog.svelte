@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import EmptyState from "../components/EmptyState.svelte";
-  import Icon from "../components/Icon.svelte";
-  import Modal from "../components/Modal.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import { api, formatTime, type Branch } from "../lib/api";
   import { useFlows } from "../lib/flows";
   import { BranchIcon, RemoteIcon, SearchIcon } from "../lib/icons";

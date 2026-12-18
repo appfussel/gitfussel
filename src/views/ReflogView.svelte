@@ -58,13 +58,13 @@
 </script>
 
 <script lang="ts">
-  import EmptyState from "../components/EmptyState.svelte";
-  import Icon from "../components/Icon.svelte";
-  import RefreshButton from "../components/RefreshButton.svelte";
-  import Split from "../components/Split.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import RefreshButton from "uifussel/components/RefreshButton.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import CommitDetails from "./log/CommitDetails.svelte";
   import { api, errorMessage, formatTime, logQuery, shortId, type Commit } from "../lib/api";
-  import { contextMenu } from "../lib/contextMenu.svelte";
+  import { contextMenu } from "uifussel/lib/contextMenu.svelte";
   import { useFlows } from "../lib/flows";
   import { CopyIcon, HistoryIcon, NewBranchIcon, SearchIcon, UndoIcon } from "../lib/icons";
   import { useRepo } from "../lib/repo.svelte";

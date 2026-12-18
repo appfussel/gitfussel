@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { app } from "./app.svelte";
-import type { MenuItem } from "./contextMenu.svelte";
+import type { MenuItem } from "uifussel/lib/contextMenu.svelte";
 import { OpenEditorIcon, RevealIcon } from "./icons";
 
 /** `root` and a repository-relative path, as the file system wants it. */

@@ -1,3 +1,4 @@
+import { defaultSizes, CheckIcon, ChevronDown, ChevronLeft, ChevronRight, CloseIcon, ConsoleIcon, CopyIcon, GearIcon, HomeIcon, InfoIcon, MaximizeIcon, MinusIcon, PlusIcon, ProjectSettingsIcon, RefreshIcon } from "uifussel/lib/icons";
 import {
   ArrowDown,
   ArrowDownLeft,
@@ -9,17 +10,12 @@ import {
   ArrowUpRight,
   BookOpen,
   Broom,
-  Check,
   Cherry,
-  ChevronDown as LucideChevronDown,
-  ChevronLeft as LucideChevronLeft,
-  ChevronRight as LucideChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Cloud,
   Columns2,
   Combine,
-  Copy,
   Eye,
   EyeOff,
   Bandage,
@@ -46,12 +42,10 @@ import {
   GitMerge,
   GitPullRequestArrow,
   History,
-  House,
   Keyboard,
   ListOrdered,
   ListRestart,
   Lock,
-  Minus,
   Package,
   PackageCheck,
   PackageOpen,
@@ -60,15 +54,10 @@ import {
   PanelLeftRightDashed,
   PanelsTopLeft,
   Pencil,
-  Plus,
-  RefreshCw,
   RotateCcw,
   Search,
-  Settings,
   ShieldCheck,
-  Square,
   SquareArrowOutUpRight,
-  SquareTerminal,
   Star,
   Tag,
   TextAlignJustify,
@@ -79,21 +68,14 @@ import {
   UserRound,
   WandSparkles,
   Wrench,
-  X,
-  type LucideIcon,
 } from "@lucide/svelte";
 
-export type IconType = LucideIcon;
+export type { IconType } from "uifussel/lib/icons";
+export { CheckIcon, ChevronDown, ChevronLeft, ChevronRight, CloseIcon, ConsoleIcon, CopyIcon, GearIcon, HomeIcon, InfoIcon, MaximizeIcon, MinusIcon, PlusIcon, ProjectSettingsIcon, RefreshIcon };
 
-export const PlusIcon = Plus;
-export const MinusIcon = Minus;
 export const FolderIcon = Folder;
 export const BranchIcon = GitBranch;
 export const NewBranchIcon = GitBranchPlus;
-export const HomeIcon = House;
-export const ChevronDown = LucideChevronDown;
-export const ChevronRight = LucideChevronRight;
-export const ChevronLeft = LucideChevronLeft;
 export const SearchIcon = Search;
 export const TagIcon = Tag;
 export const StarIcon = Star;
@@ -104,7 +86,6 @@ export const OpenFolderIcon = FolderOpen;
 export const OpenTabIcon = SquareArrowOutUpRight;
 export const LockIcon = Lock;
 export const RemoteIcon = Cloud;
-export const ConsoleIcon = SquareTerminal;
 export const TrustIcon = ShieldCheck;
 export const WarnIcon = TriangleAlert;
 export const ThemeIcon = Palette;
@@ -117,7 +98,6 @@ export const ArrowRightIcon = ArrowRight;
 export const FoldIcon = ChevronsDownUp;
 /** Chevrons pointing apart: expand all. */
 export const ExpandAllIcon = ChevronsUpDown;
-export const RefreshIcon = RefreshCw;
 export const RollbackIcon = Undo2;
 export const DiffIcon = FileDiff;
 export const StashIcon = PackagePlus;
@@ -133,8 +113,6 @@ export const EyeIcon = Eye;
 export const IgnoreIcon = EyeOff;
 export const OpenEditorIcon = FilePen;
 export const RevealIcon = FolderSearch;
-export const CheckIcon = Check;
-export const GearIcon = Settings;
 export const TabsIcon = PanelsTopLeft;
 export const UserIcon = UserRound;
 export const MaintenanceIcon = Wrench;
@@ -169,14 +147,11 @@ export const RevertIcon = RotateCcw;
 export const ResetIcon = ListRestart;
 export const UndoIcon = Undo;
 export const EditIcon = Pencil;
-export const CopyIcon = Copy;
-export const MaximizeIcon = Square;
-/** Arrows up and down: graph and sort options. */
+  /** Arrows up and down: graph and sort options. */
 export const SortIcon = ArrowUpDown;
 export const HistoryIcon = History;
-export const CloseIcon = X;
 export const CompareIcon = GitCompare;
 export const WandIcon = WandSparkles;
 
-/** Icons drawn smaller than 16px unless a size is given. */
-export const defaultSizes = new Map<IconType, number>([[ChevronDown, 12], [ChevronRight, 12], [ChevronLeft, 12], [CheckIcon, 14], [CloseIcon, 10]]);
+// Drawn smaller than 16px here, on top of the shared ones.
+defaultSizes.set(CheckIcon, 14);

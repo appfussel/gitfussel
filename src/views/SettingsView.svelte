@@ -1,16 +1,17 @@
 <script lang="ts">
   import { getVersion } from "@tauri-apps/api/app";
   import { onMount } from "svelte";
-  import Icon from "../components/Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import RepoAvatar from "../components/RepoAvatar.svelte";
-  import SettingsCard from "../components/SettingsCard.svelte";
+  import SettingsCard from "uifussel/components/SettingsCard.svelte";
   import ShortcutEditor from "../components/ShortcutEditor.svelte";
   import { api, baseName, errorMessage, type Settings } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { BranchIcon, CheckIcon, CloseIcon, DownloadIcon, ConsoleIcon, GearIcon, KeyboardIcon, ThemeIcon, TrustIcon, WarnIcon } from "../lib/icons";
   import { shortcuts } from "../lib/shortcuts.svelte";
   import { revealInFileManager } from "../lib/open";
-  import { FLAVORS, setTheme, storedTheme, type Theme } from "../lib/theme";
+  import { shell } from "uifussel/lib/shell.svelte";
+  import { FLAVORS, setTheme, storedTheme, type Theme } from "uifussel/lib/theme";
   import { canInstall, checkForUpdates } from "../lib/updates";
 
   const { saveSettings, notify } = app;
@@ -124,6 +125,15 @@
             {#each [...FLAVORS, { id: "system" as const, name: "System" }] as f (f.id)}
               {@render themeCard(f.id, f.name, theme === f.id, pickTheme)}
             {/each}
+          </div>
+        </div>
+        <div class="settings-item">
+          <label class="settings-label" for="settings-bar-labels">
+            <span>Names under the bar icons</span>
+            <span class="settings-hint">Shows the name of each view below its icon in the bars at the sides; without them the bars are narrower.</span>
+          </label>
+          <div class="settings-control end">
+            <input id="settings-bar-labels" type="checkbox" bind:checked={shell.barLabels} />
           </div>
         </div>
       </SettingsCard>

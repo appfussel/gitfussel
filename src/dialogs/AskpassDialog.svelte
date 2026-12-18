@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Modal from "../components/Modal.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import { api, onAppEvent } from "../lib/api";
 
   type Prompt = { id: number; prompt: string; secret: boolean };

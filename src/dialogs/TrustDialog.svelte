@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Modal from "../components/Modal.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import type { RepoInfo } from "../lib/api";
 
   let { repo, onTrust, onCancel }: { repo: RepoInfo; onTrust: () => void; onCancel: () => void } = $props();

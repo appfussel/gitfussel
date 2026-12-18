@@ -1,7 +1,7 @@
 <script lang="ts">
   import TextEditor from "../components/TextEditor.svelte";
-  import Modal from "../components/Modal.svelte";
-  import Split from "../components/Split.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import { api, errorMessage, formatTime, logQuery, shortId, type BlameLine, type Commit } from "../lib/api";
   import { useRepo } from "../lib/repo.svelte";
 

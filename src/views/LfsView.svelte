@@ -14,14 +14,14 @@
 </script>
 
 <script lang="ts">
-  import EmptyState from "../components/EmptyState.svelte";
-  import Icon from "../components/Icon.svelte";
-  import RefreshButton from "../components/RefreshButton.svelte";
-  import Split from "../components/Split.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import RefreshButton from "uifussel/components/RefreshButton.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import { api, baseName, errorMessage, type LfsOverview } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { contextMenu } from "../lib/contextMenu.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
   import { CopyIcon, DownloadIcon, LfsIcon, PlusIcon, SearchIcon, TrashIcon } from "../lib/icons";
   import { inRepo, openItems } from "../lib/open";

@@ -34,15 +34,15 @@
   import { usePush } from "../lib/push";
   import { api, logQuery, shortId, type Commit, type PartialCommitFile } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { contextMenu } from "../lib/contextMenu.svelte";
-  import { popupOpened } from "../lib/popup";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu } from "uifussel/lib/contextMenu.svelte";
+  import { popupOpened } from "uifussel/lib/popup";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
   import { CheckIcon, ChevronDown, CommitIcon, GearIcon, HistoryIcon, PushIcon, StashIcon } from "../lib/icons";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
   import { useRepo } from "../lib/repo.svelte";
-  import Dropdown from "./Dropdown.svelte";
-  import Icon from "./Icon.svelte";
+  import Dropdown from "uifussel/components/Dropdown.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
 
   let {
     include,

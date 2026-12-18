@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import Dropdown from "../components/Dropdown.svelte";
-  import Icon from "../components/Icon.svelte";
-  import Modal from "../components/Modal.svelte";
+  import Dropdown from "uifussel/components/Dropdown.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import { api, formatTime, logQuery, type Branch, type Commit, type Remote } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { useFlows } from "../lib/flows";
   import { MergeIcon, RebaseIcon, RemoteIcon } from "../lib/icons";
   import { useRepo } from "../lib/repo.svelte";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
 
   let { onClose }: { onClose: () => void } = $props();
 

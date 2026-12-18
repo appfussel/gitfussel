@@ -1,6 +1,6 @@
 <script lang="ts">
   import FileIcon from "../components/FileIcon.svelte";
-  import Modal from "../components/Modal.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import type { PatchFile } from "../lib/api";
 
   /** The files a patch touches, before it is applied. */

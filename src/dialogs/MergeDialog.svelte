@@ -18,9 +18,9 @@
   import { EditorView, highlightActiveLine, keymap, lineNumbers } from "@codemirror/view";
   import { untrack } from "svelte";
   import { base, loadLanguage } from "../components/DiffEditor.svelte";
-  import Icon from "../components/Icon.svelte";
-  import Modal from "../components/Modal.svelte";
-  import Split from "../components/Split.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import ViewMenu from "../components/ViewMenu.svelte";
   import MenuToggle from "../components/MenuToggle.svelte";
   import { chunkField, initialResult, isResolved, kindOf, lineStart, resolveChunks, resultExtensions, setChunks as replaceChunks, sideExtensions, sideStart, type ChunkAction, type ChunkHandler, type ResultChunk, type Side } from "../components/mergeEditor";
@@ -30,9 +30,9 @@
   import { mergeChunks, mergeTexts, type MergeChunk } from "../lib/merge3";
   import { describeCommit, useOperation } from "../lib/operation.svelte";
   import { syncScrollLeft } from "../lib/scrollSync";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
   import { app } from "../lib/app.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useRepo } from "../lib/repo.svelte";
 
   type Views = { ours: EditorView; result: EditorView; theirs: EditorView; meta: MergeChunk[]; act: (actions: ChunkAction[]) => void };

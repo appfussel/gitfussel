@@ -1,7 +1,7 @@
 <script lang="ts">
   import FileDiff, { type DiffSource, type FileNav } from "./FileDiff.svelte";
   import FileIcon from "./FileIcon.svelte";
-  import Icon from "./Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import { api, baseName, dirName, errorMessage, formatTime, shortId, type Commit, type FileStatus, type SubmoduleChange } from "../lib/api";
   import { ArrowLeftIcon, OpenTabIcon, SubmoduleIcon } from "../lib/icons";
   import { inRepo } from "../lib/open";

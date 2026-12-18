@@ -2,7 +2,7 @@ import { api, logQuery, shortId, type BisectMark, type CheckoutOptions, type Com
 import { autosquash } from "./autosquash";
 import { rememberBranch } from "./recentBranches";
 import { app } from "./app.svelte";
-import { dialogs } from "./dialogs.svelte";
+import { dialogs } from "uifussel/lib/dialogs.svelte";
 import { useRepo } from "./repo.svelte";
 
 /** Multi-step git actions shared by several views; for components inside the repository window. */

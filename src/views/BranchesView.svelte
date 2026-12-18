@@ -9,21 +9,21 @@
 </script>
 
 <script lang="ts">
-  import Dropdown from "../components/Dropdown.svelte";
-  import EmptyState from "../components/EmptyState.svelte";
-  import Icon from "../components/Icon.svelte";
-  import RefreshButton from "../components/RefreshButton.svelte";
-  import Split from "../components/Split.svelte";
+  import Dropdown from "uifussel/components/Dropdown.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import RefreshButton from "uifussel/components/RefreshButton.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import { api, formatTime, logQuery, type Branch, type Commit, type Remote } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { useBranchActions } from "../lib/branchActions";
-  import { contextMenu, unless } from "../lib/contextMenu.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu, unless } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
   import { BranchIcon, ChevronDown, CleanUpIcon, RemoteIcon, CopyIcon, LogIcon, NewBranchIcon, SearchIcon, StarIcon, TrashIcon } from "../lib/icons";
   import { Picks } from "../lib/picks.svelte";
   import { useRepo } from "../lib/repo.svelte";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
   import CleanUpBranchesDialog, { type CleanUpCandidate } from "../dialogs/CleanUpBranchesDialog.svelte";
   import CommitDetails from "./log/CommitDetails.svelte";
 

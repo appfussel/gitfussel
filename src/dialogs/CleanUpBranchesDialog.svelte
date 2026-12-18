@@ -5,7 +5,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import Modal from "../components/Modal.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import { formatTime } from "../lib/api";
 
   /** Picks local or remote branches to delete by their status; resolves to their names, or null. */

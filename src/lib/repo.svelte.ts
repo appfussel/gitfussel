@@ -41,8 +41,13 @@ export class RepoState {
   /** A commit the log wants a fixup commit for; the commit box picks it up. */
   fixupFor = $state<Commit | null>(null);
   fetched = $state<FetchState>({ at: null, running: false, error: null });
-  /** Set to show the project settings, e.g. from a window tab's menu. */
-  showProjectSettings = $state(false);
+  /** Set to show the project settings, e.g. from a window tab's menu, or to go back from them to the view before. */
+  projectSettingsRequest = $state<"show" | "hide" | null>(null);
+  /** Whether the repository window shows its project settings. */
+  projectSettingsShown = $state(false);
+
+  /** Opens the project settings, or goes back to the view they were opened from. */
+  toggleProjectSettings = () => (this.projectSettingsRequest = this.projectSettingsShown ? "hide" : "show");
   #loading = false;
   #again = false;
   /** When the status was last read, so a tab shown again knows whether it is due. */

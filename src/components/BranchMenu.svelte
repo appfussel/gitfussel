@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { Branch } from "../lib/api";
-  import type { MenuItem } from "../lib/contextMenu.svelte";
+  import type { MenuItem } from "uifussel/lib/contextMenu.svelte";
 
   const PAD = 8;
   const INDENT = 26;
@@ -36,15 +36,15 @@
   import { api, shortId } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { useBranchActions } from "../lib/branchActions";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { useFlows } from "../lib/flows";
   import { BranchIcon, ChevronDown, ChevronRight, CommitIcon, PlusIcon, SearchIcon, TagIcon, WorktreeIcon, type IconType } from "../lib/icons";
   import { recentBranches } from "../lib/recentBranches";
   import { useRepo } from "../lib/repo.svelte";
-  import { popupOpened } from "../lib/popup";
+  import { popupOpened } from "uifussel/lib/popup";
   import { shortcuts, useShortcut } from "../lib/shortcuts.svelte";
   import FolderIcon from "./FolderIcon.svelte";
-  import Icon from "./Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
 
   const repo = useRepo();
   const { id, refresh } = repo;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { CheckIcon } from "../lib/icons";
-  import Icon from "./Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
 
   let { checked, onClick, shortcut, children }: { checked: boolean; onClick: () => void; shortcut?: string; children: Snippet } = $props();
 </script>

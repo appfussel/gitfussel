@@ -1,6 +1,6 @@
 <script lang="ts">
-  import EmptyState from "../components/EmptyState.svelte";
-  import Split from "../components/Split.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import CommitDetails from "../views/log/CommitDetails.svelte";
   import { formatLogTime } from "../views/log/time";
   import type { Commit } from "../lib/api";

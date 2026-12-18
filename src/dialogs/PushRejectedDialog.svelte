@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import Modal from "../components/Modal.svelte";
+  import Modal from "uifussel/components/Modal.svelte";
   import { api, formatTime, logQuery, type Commit } from "../lib/api";
   import { useRepo } from "../lib/repo.svelte";
 

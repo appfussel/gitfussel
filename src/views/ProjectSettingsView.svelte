@@ -25,13 +25,13 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import Dropdown from "../components/Dropdown.svelte";
-  import Icon from "../components/Icon.svelte";
+  import Dropdown from "uifussel/components/Dropdown.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import RepoStyleEditor from "../components/RepoStyleEditor.svelte";
-  import SettingsCard from "../components/SettingsCard.svelte";
+  import SettingsCard from "uifussel/components/SettingsCard.svelte";
   import { api, errorMessage, type ObjectStats } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { BranchIcon, CloseIcon, MaintenanceIcon, TabsIcon, ThemeIcon, TrustIcon, UserIcon } from "../lib/icons";
   import { useRepo } from "../lib/repo.svelte";
   import { keysOf, shortcuts } from "../lib/shortcuts.svelte";

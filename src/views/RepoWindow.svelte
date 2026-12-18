@@ -1,18 +1,16 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import Console from "../components/Console.svelte";
-  import Icon from "../components/Icon.svelte";
+  import ActivityBar from "uifussel/components/ActivityBar.svelte";
   import OperationBanner from "../components/OperationBanner.svelte";
-  import Split from "../components/Split.svelte";
   import Toolbar from "../components/Toolbar.svelte";
-  import { BranchIcon, ConsoleIcon, GearIcon } from "../lib/icons";
+  import { BranchIcon } from "../lib/icons";
   import { api } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { useFlows } from "../lib/flows";
   import { usePalette } from "../lib/palette.svelte";
   import { provideRepo, useRepo, type RepoState } from "../lib/repo.svelte";
   import { shortcuts, useShortcut } from "../lib/shortcuts.svelte";
-  import { stored } from "../lib/stored.svelte";
+  import { stored } from "uifussel/lib/stored.svelte";
   import { shortcutOf, VIEW_ICONS, VIEWS, type View } from "../lib/views";
   import BranchesView from "./BranchesView.svelte";
   import ChangesView from "./ChangesView.svelte";
@@ -55,7 +53,6 @@
   const hidden = stored<View[]>(`project.hiddenViews:${repo.id}`, []);
   const views = $derived(VIEWS.filter((v) => !hidden.value.includes(v)));
   let tab = $state<View | "Project Settings">(untrack(() => views[0] ?? "Project Settings"));
-  let showConsole = $state(false);
   let logFocus = $state<string | null>(null);
 
   const showLog = (commit: string) => {
@@ -74,15 +71,38 @@
   $effect(() => {
     if (tab !== "Project Settings" && !views.includes(tab)) tab = views[0] ?? "Project Settings";
   });
+  /** The view the project settings were opened from, to go back to. */
+  let beforeSettings = $state<View | null>(null);
   $effect(() => {
-    if (!repo.showProjectSettings) return;
-    tab = "Project Settings";
-    repo.showProjectSettings = false;
+    const request = repo.projectSettingsRequest;
+    if (!request) return;
+    untrack(() => {
+      if (request === "show" && tab !== "Project Settings") {
+        beforeSettings = tab;
+        tab = "Project Settings";
+      } else if (request === "hide" && tab === "Project Settings") {
+        tab = beforeSettings && views.includes(beforeSettings) ? beforeSettings : (views[0] ?? "Project Settings");
+      }
+    });
+    repo.projectSettingsRequest = null;
   });
-  useShortcut("console", () => (showConsole = !showConsole));
-  useShortcut("projectSettings", () => (tab = "Project Settings"));
+  $effect(() => {
+    repo.projectSettingsShown = tab === "Project Settings";
+  });
+  useShortcut("projectSettings", () => (repo.projectSettingsRequest = "show"));
 
   const changes = $derived(repo.status.length);
+  const color = $derived(app.styleOf(repo.repo.root)?.color);
+  const viewItems = $derived(
+    views.map((v) => ({
+      id: v,
+      icon: VIEW_ICONS[v],
+      label: v,
+      title: shortcuts.title(v, shortcutOf(v)),
+      badge: v === "Changes" && changes > 0 ? changes : undefined,
+    })),
+  );
+  const show = (id: string) => (tab = id as View | "Project Settings");
 </script>
 
 {#snippet content()}
@@ -119,37 +139,11 @@
   </main>
 {/snippet}
 
-<div class="repo-window">
+<div class="repo-window" class:project-tinted={!!color} style:--project-color={color || null}>
   <Toolbar />
   <OperationBanner onShowLog={showLog} />
-  <nav class="tabs">
-    {#each views as t (t)}
-      <button class={t === tab ? "tab active" : "tab"} title={shortcuts.title(t, shortcutOf(t))} onclick={() => (tab = t)}>
-        <Icon of={VIEW_ICONS[t]} size={14} />
-        {t}
-        {#if t === "Changes" && changes > 0}<span class="badge">{changes}</span>{/if}
-      </button>
-    {/each}
-    <span class="spacer"></span>
-    <button class={showConsole ? "tab active" : "tab"} title={shortcuts.title("Console", "console")} onclick={() => (showConsole = !showConsole)}>
-      <Icon of={ConsoleIcon} size={14} />
-      Console
-    </button>
-    <button
-      class={tab === "Project Settings" ? "tab active" : "tab"}
-      title={shortcuts.title("Project Settings", "projectSettings")}
-      onclick={() => (tab = "Project Settings")}
-    >
-      <Icon of={GearIcon} size={14} />
-      Project Settings
-    </button>
-  </nav>
-  {#if showConsole}
-    <Split id="console" dir="column" initial={220} min={80} sizeSecond>
-      {#snippet first()}{@render content()}{/snippet}
-      {#snippet second()}<Console onClose={() => (showConsole = false)} />{/snippet}
-    </Split>
-  {:else}
-    {@render content()}
-  {/if}
+  <div class="with-bars">
+    <ActivityBar side="left" items={viewItems} active={tab} onSelect={show} ariaLabel="Views" />
+    <div class="bars-content">{@render content()}</div>
+  </div>
 </div>

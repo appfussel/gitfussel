@@ -1,13 +1,13 @@
 <script lang="ts">
   import { open } from "@tauri-apps/plugin-dialog";
-  import Icon from "../components/Icon.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
   import RepoAvatar from "../components/RepoAvatar.svelte";
   import logo from "../../src-tauri/icons/icon.svg";
   import { api, baseName, type RepoHead, type RepoInfo } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { contextMenu } from "../lib/contextMenu.svelte";
+  import { contextMenu } from "uifussel/lib/contextMenu.svelte";
   import RepoStyleDialog from "../dialogs/RepoStyleDialog.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { BranchIcon, CloseIcon, CopyIcon, FolderIcon, OpenTabIcon, PlusIcon, RemoteIcon, SearchIcon, ThemeIcon } from "../lib/icons";
   import { openItems } from "../lib/open";
   import { shortcuts } from "../lib/shortcuts.svelte";

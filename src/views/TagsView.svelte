@@ -1,12 +1,12 @@
 <script lang="ts">
-  import EmptyState from "../components/EmptyState.svelte";
-  import Icon from "../components/Icon.svelte";
-  import Split from "../components/Split.svelte";
+  import EmptyState from "uifussel/components/EmptyState.svelte";
+  import Icon from "uifussel/components/Icon.svelte";
+  import Split from "uifussel/components/Split.svelte";
   import { api, formatTime, logQuery, type Commit, type Remote, type RemoteTag } from "../lib/api";
   import { app } from "../lib/app.svelte";
   import { useBranchActions } from "../lib/branchActions";
-  import { contextMenu, unless, type MenuItem } from "../lib/contextMenu.svelte";
-  import { dialogs } from "../lib/dialogs.svelte";
+  import { contextMenu, unless, type MenuItem } from "uifussel/lib/contextMenu.svelte";
+  import { dialogs } from "uifussel/lib/dialogs.svelte";
   import { CopyIcon, FetchIcon, LogIcon, PlusIcon, PushIcon, RefreshIcon, RemoteIcon, SearchIcon, TagIcon, TrashIcon } from "../lib/icons";
   import { Picks } from "../lib/picks.svelte";
   import { remoteTags } from "../lib/remoteTags.svelte";
